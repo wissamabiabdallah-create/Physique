@@ -82,6 +82,13 @@ sub{font-size:.72em;}
 @keyframes draw{to{stroke-dashoffset:0;}}
 @media (prefers-reduced-motion:reduce){.hero-trace path{animation:none;stroke-dashoffset:0;}}
 .who{margin:8px 0 24px;}
+.voixc{margin:-8px 0 22px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);}
+.vx-h{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;}
+.vx-h span{color:var(--muted);font-size:.93rem;}
+.vx{display:flex;flex-wrap:wrap;gap:8px;}
+.vx button{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer;}
+.vx button svg{width:18px;height:18px;flex:none;}
+.vx button[aria-checked="true"]{border-color:var(--accent);background:rgba(13,72,141,.08);font-weight:700;}
 .who.need .namef span:first-child{color:var(--bad);font-weight:700;}
 .hello{margin:0;font-size:1.1rem;}
 .namef{display:block;}
@@ -4424,7 +4431,7 @@ function focusActive() {
   requestAnimationFrame(() => { const c = $$('.qcard.active'); if (c.length) c[c.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 }
 function render() {
-  if (typeof ttsStop === 'function' && TTS_OK) ttsStop();
+  if (typeof ttsStop === 'function' && TTS_ANY) ttsStop();
   clearObsUI();
   parkSims();
   cleanupListeners();
@@ -4458,6 +4465,7 @@ function renderHome() {
       <svg class="hero-trace" viewBox="0 0 600 60" aria-hidden="true"><path d="M0 30 H120 C150 30 150 6 180 6 S210 54 240 54 S270 6 300 6 S330 54 360 54 S390 30 420 30 H600"/></svg>
     </section>
     <section class="who"></section>
+    ${TTS_ANY ? '<section class="voixc"></section>' : ''}
     <p class="hero-est">Durée estimée du chapitre : <b>${fmtEst(EST_TOTAL)}</b> (13 stations, 2 défis et 8 exercices).</p>
     <section class="lessons"><div class="lh"><h2>Mes leçons</h2><button class="btn" id="bNew">Nouvelle leçon</button></div><div class="ll"></div></section>
     ${storageOK ? '' : '<p class="warnbox">Ce navigateur n’autorise pas l’enregistrement : ta progression sera perdue si tu fermes la page.</p>'}`;
@@ -4489,6 +4497,20 @@ function renderHome() {
     }
   };
   drawWho(false);
+  const vc = $('.voixc', wrap);
+  if (vc) {
+    const drawVoix = () => {
+      vc.innerHTML = `<div class="vx-h"><b>Voix de lecture</b><span>La voix féminine lit les textes par défaut. Tu peux passer à la voix masculine si tu préfères.</span></div>
+        <div class="vx" role="radiogroup" aria-label="Voix de lecture">${Object.entries(VOIX).map(([k, t]) =>
+          `<button type="button" role="radio" data-v="${k}" aria-checked="${voix() === k}">${ICON.play}<span>${t}</span></button>`).join('')}</div>`;
+      vc.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
+        DB.voix = b.dataset.v; save(); drawVoix();
+        const el = h('p', {}, VOIX_SAMPLE);   // exemple dans la voix choisie
+        ttsToggle(el, null);
+      }));
+    };
+    drawVoix();
+  }
   const ll = $('.ll', wrap);
   const list = DB.lessons.slice().sort((a, b) => b.updated - a.updated);
   if (!list.length) ll.innerHTML = '<p class="empty">Aucune leçon pour l’instant. Commence par « Nouvelle leçon » : ta progression sera enregistrée sur cet appareil.</p>';
@@ -5707,6 +5729,20 @@ $('#btnCours').addEventListener('click', () => go('cours'));
    pause / reprise / arrêt, vitesse normale ou lente. La langue suit la page :
    si Chrome l'a traduite, on lit avec une voix et des règles anglaises. */
 const TTS_OK = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+/* Voix enregistrées (Piper) : un fichier MP3 par phrase, retrouvé par une empreinte du texte lu */
+const REC_OK = typeof Audio !== 'undefined';
+const TTS_ANY = TTS_OK || REC_OK;
+const VOIX = { siwis: 'Voix féminine', tom: 'Voix masculine' };   // la voix de l’appareil ne sert que pour les phrases non enregistrées
+const VOIX_DEF = 'siwis';
+const AUDIO_BASE = 'audio/ch6/';
+const AUDIO_HAS = new Set('00126d12 00524e8a 0173543f 017df6ef 02081354 0224de90 0250e1e5 0273e246 03067818 0370bd0b 0619fdab 06363175 063e2043 065d0ec4 068fbce9 06f50b0d 07060d3e 072b8f05 0777b81f 07fb6f6e 0871f707 08982c1a 08c39c63 092ac60d 09673893 0a165627 0af20115 0afcd90c 0b0748ab 0bb4b3e3 0decd0bf 0e09edcf 0e88c71e 0f602c1b 0ff95eba 1001a6a8 106f9b1e 107540f1 109aa0d9 10eee9a5 10fb30af 1177e84c 1194e5c5 11e147f8 123c0052 124c7928 125b4b51 130b1e18 137b85ff 140f4e0c 14a32539 14c63516 151e0b45 152240a9 1525cef8 15b5f36c 177d0329 1789e5c3 17e4ce51 180bd7e5 180e8593 18232078 18570e22 1896940b 189d1359 18aeb5e4 18c7507e 1908cf04 19e64095 1abdc3c9 1b8f1674 1d6bd612 1d96e801 1e23a138 1e3c30e9 1ead1b46 1f3aafaa 1f40664c 1f940372 1f969b8c 1fb47a2b 1fc08867 20360dd4 20befa26 20e564dd 2104ce9c 215e5443 219ba670 21bc5b5c 21c84221 222a0c4c 223ac564 223e9cdd 22738012 23ed5592 248ee98b 24c6a5f0 24c8ebd8 25597623 256a907a 2580194e 269f8795 26be3192 26faabb2 2796ae8a 2796dc62 28000148 28540648 28968eb8 28e81413 28f47e24 291af75e 292da66e 2959ed41 2988ce0f 29c9a656 2a6e4cdc 2b37dff7 2b6dffa0 2b9f666f 2bda12be 2d98f560 2d9fed59 2dd0f518 2e0508a7 2e234342 2e661e34 2e8bec11 2f600edb 2fdabdfe 301564cf 3046b38c 307e3489 30866032 31487c01 315b030b 31b626aa 31d485a2 31d5df73 32100555 322e3f60 32386467 3263c6b4 327658dd 33d21d24 33e12c84 3439d7b1 3491169e 34ed755d 34fae00b 3614d21f 361ddcf4 363d286c 368f5862 370d634a 372ae0cf 373648f4 379e71a8 37c73f1b 37d7eea3 38135cc8 38488f72 384b8c76 38d87b2d 391f8917 392cdb98 39645744 3a53bd81 3a8b7b32 3b167964 3b7c64c4 3b7d089f 3b91f35a 3bce62de 3c178d1d 3c6a4997 3d0575b2 3d658453 3d68e50e 3d8d2204 3db23d94 3de0ab9f 3e496a61 3e4a4964 3e844e59 3edc3053 3eee7eaa 3f5b276a 3f6bce15 3f744472 3ff77648 4037ad92 408b0336 40d0d6cc 41095bde 416c0789 41d0d3e0 41e20b77 429b0c12 429e4b50 42a1e32f 43ded32d 43ed9e45 43f05238 445e78e1 446c37d8 44a0e23b 44dcc565 4563050c 45c8bcf2 45e59686 4653a2dd 46571afa 46c4cfed 4733f247 47854423 47873f72 478a92f4 4796891b 47bd35cd 483e4ca7 4873d8a2 48a778c8 48e253ae 4916e237 491ab3d5 492ccf9f 497b76da 4a34608f 4a4d49b7 4a4d54a6 4a9056ce 4af2d6eb 4afab101 4b445547 4c41dccd 4d38eb1b 4d7424bc 4d809161 4d81123c 4d84d206 4d862c94 4d9411c9 4db61df2 4dedea7c 4e25ced5 4ea6e8fe 4eabf377 4eeacf4a 4f3bd7d1 4f60546e 4f8452c6 4fb9dc17 4fcb5aca 50670bf2 509c850b 50e93e57 511b3e74 51e4ef5c 51f7445c 5289908b 52e69f1b 52ec8ef3 533d04cd 5375aa32 540808ef 5415e620 547686f0 54e99fbf 559c2e12 561c97d8 5629d925 58044637 584cb1de 586e92be 58873e2a 58936059 58bc794c 58bd95ce 58f45e46 58f64e78 59bd5e93 5a0f20c2 5a2ae3e0 5ad49402 5ad8752e 5aea144f 5b0aefaf 5b0ee699 5c3008f0 5c3e0938 5c4d74cc 5c76c7b3 5c8c4cdc 5ccaceed 5cccc02d 5d10b136 5d638484 5d664745 5d6b1610 5d8431c6 5d995a56 5db29f73 5dfe2b32 5e135c3e 5e7f7f2d 5f3be22d 5f7f91f1 5fa7155d 609b8799 60dd9d84 61521754 61c2f16f 6218620c 6226bc91 623291b8 62aedb61 62ede374 62f308b4 62f6fa5d 632b4581 63864049 63a1d8b7 63c7b9bc 63e2ccb4 645be037 646df58d 64976b2f 649c95e8 658d2782 659e4015 65a5dbe1 662dad27 666df7f4 666fa80e 668713e9 6688f085 66c800c8 66cb9f6c 67144146 671be751 674abbe6 675192e3 67546cbb 67dc37cb 686480d2 6877776e 687b1999 68cf69ce 68e3ef1e 6922eb1c 692f4444 695169c1 69aff969 69d32a6f 6a4ee9f3 6afe10d4 6b509560 6b94feb5 6be1a603 6bf483b0 6c878015 6ca32fa1 6cf80425 6d57f62b 6d7cf838 6e8edf93 6edb2679 6f038e4b 6f946c4e 6feb03e4 709f2170 70a7393d 70be42fe 71688396 71852ced 7224243d 724265e2 72680e50 728289ee 728a9c76 72d803d5 72ffd75f 732be3fc 73372b7c 737c9024 739f0245 74d3425d 7562d1f1 75f2ae97 764560d9 7676f36f 767fd02d 769be62c 76dfc98f 76ff37d5 775fd270 778f3450 780650ad 78636a07 78714487 78838ed7 7928d6f6 7940e0b8 796325c7 79f64b96 7a0458f7 7a50c36d 7ac8b00e 7af89913 7b1acb69 7b53c02c 7b581e31 7b84a8f8 7bf19665 7c0a4eaf 7c7d322f 7cca37e1 7d08ca7c 7d3389e2 7d672df4 7d880e72 7d9f0cf7 7dcff622 7e10e6c0 7eb2da67 7ecc6958 7ee9feeb 7f2cdea3 7f8a30d6 7f8b1144 7fb5c32b 7ff61a15 8066e24c 809536f9 80a430d0 81f78865 822ee740 82578c0d 82ad8366 82ee968a 831dfb29 834bddeb 839a04ce 839c57fe 8479f08d 84f37744 851d4054 85330dc4 8571672f 859f9fe2 86040e2e 86161245 863f01fb 8670d52d 871f6571 87570c81 8779b434 878b1672 87b6d62a 87c1cf01 87ca03ad 889f103b 89115aed 8917b11e 89696b04 8985c89e 89cea4aa 89dbd848 8a07bdda 8a11fa62 8b05d116 8b209eeb 8b373810 8b8ca87c 8ba610a4 8bb539dd 8bb6edee 8bf3f788 8c1f49bd 8c36d0d9 8d457689 8d7caf26 8d85c523 8e479e69 8ea62b2e 8f74ec3a 8faf0bad 8fc55402 8fcbc7ec 8ff66180 90b89985 90bc3f22 92241ee4 9256bbff 927a62ac 92cd6227 92e55052 932d7815 93639212 936a0e75 939eacf9 93dc0543 945f5036 9485f2dc 9491aa9d 94b256e3 94c8d692 94df120e 94f2dae3 9514fde9 9530daf9 95369730 955e545a 958a270b 95957921 95c5c4b5 95e91aa2 96538dbd 96594a8a 96bb921b 96ee4e83 9776b700 9784cb95 97a70119 97bc1cf9 97f5d714 98514441 988f6bd6 98af0ffe 98e974fd 99656feb 996b77e5 9a302ccb 9a329b46 9a3a05b5 9ad99572 9ae6d89d 9af89cbe 9b8407eb 9bb9e6ec 9bd309be 9c47d9e3 9c55b3f8 9ca5e8ea 9cfb9415 9d79e7a4 9dc72d66 9e13a1d4 9f10d33c 9f411f9b 9f7f863d a06d13e4 a082aa6f a0ba80a1 a0ca44e3 a0dcb876 a0f71ab2 a13e718e a1dade68 a1e2030c a200a3f8 a26b7166 a270fb4e a2a18b93 a3154810 a4196e4c a41cde5e a4365a09 a4e7ab69 a5b6be46 a66ac590 a6b340b1 a6d610a9 a6e801e9 a6f0d093 a711f043 a71b09c7 a770941d a774d1a0 a7773aa5 a8098d25 a873ac96 a8760484 a8870469 a8bc7b3c a8e80c32 ab16a01a ab2d9e5a ab3c341b ab8f56a1 ab9888f9 abbf3906 abe9f15c ac7072d4 ad843ea1 ae722831 af5cb934 b0053a29 b0184353 b04d15a0 b0529dfe b1188d18 b26ca48f b29741ed b29796ac b30f6745 b3ffeefb b453189c b4653358 b46cbd91 b4e37cec b5b903c1 b5d5e3ea b5e002df b60f4aaa b6554541 b68ad53d b7d6a102 b7d91419 b7eeb855 b7f869ca b80f3aa8 b8701770 b881c76d b8f84bcf b924dd05 b92edc39 b97230b4 b9735bcb b978b4af b9af57fd b9b5a1e1 ba4ae889 ba5befe1 ba74bdb4 ba7d2093 babdaaa3 bb74bf47 bb9c4774 bbcb109d bbcc5753 bc621df6 bccfa076 bcea1542 bd06eccb bda43add bde7e935 bdffa005 be46a352 be9b05bc becf8ff4 bf80bc0c bffee992 c022364e c0b8d92d c0b8defe c192a2db c19318c2 c277cdb3 c28b1f2b c3ca01ab c3f75840 c48fd933 c495c005 c49c5547 c4beea15 c5231640 c57e356d c5aa2d2e c5d9f380 c6b8e838 c6d0faaa c6d71fd3 c6da6731 c79cb418 c79f938f c7c72847 c859f0da c8d66d31 c8e9acbf c8fc0b86 c9126be3 c950d769 c9783aa4 c9ae1f65 c9be7390 c9e8f39c c9edeabf ca3c2501 ca4ee245 caa74cd7 cb7a0d92 cb7ff35f cb875481 cc27bc3c cc9587cc cced55b9 cd108ad7 cd821e94 cdebfd3e cdfc8e7a ce5802e0 cf06ef29 cfa2b449 d01452ef d01ef3ee d072a592 d106d6ea d12661d1 d149cd1b d15ed5b6 d2192cbd d235fa3a d29b5e54 d2ba1b5c d3000f85 d368ebc7 d3bc4ebd d3f87d04 d4268fba d42e3511 d473a035 d4b5ea96 d4d326a8 d4e045b6 d4e60d77 d5387001 d5a62ab1 d5dd3551 d629d5e8 d62b829d d73e1d5b d7a0a750 d80d30e0 d88b489e d8a8f1ec d8e398bc d90e78d5 d918738f d9516793 d96fa428 da8ee75d db68785f db6ef547 dbcb10a4 dbd33394 dc011069 dc8e0e39 dc9f4e85 dcbefc81 dcd916fc dcdfc3be dd5fa3b0 dde8216c deb3dab8 def824f3 df6649c4 dfa8c2ab dfd9d14d dfebb802 e01283a7 e0e1aa90 e0ee26c2 e18facaf e1cd6f30 e2189b86 e24c8dca e2de36c2 e32d7500 e36dc057 e37616aa e39f1e64 e3a5441b e3bb36de e3c144ec e440aba6 e449c1fd e495f4f0 e4b9a4ff e4cd2fb7 e570e25b e5b4c88b e5b7214e e5e66727 e6b31e60 e6d58038 e71db195 e7605740 e77d7d2a e79c774e e7bc8478 e7dab21c e8098114 e80bce23 e86a6f99 e8dbc7f2 e8eb3e4b e91241d4 e92d6d7c e9386307 e969f2fd e96e8ea7 e9717fef e986517f e9c7b907 ea238b44 ea35a6c7 ea4a2073 ea5b4d1f ea6522ec ea7d542e eaac369d eacbbd21 eb10dad5 eb167d80 ec486624 eca8d27c ecb7b9c3 ecc3b126 ed007ffb ed10ce70 ed4c5121 ed8a65df edbc2c1a ee69dbff ee920278 ef853244 f0b40667 f115ad75 f142f9a0 f1fdb7e5 f21bb6bc f21c9431 f23804b8 f2c6d873 f32f67d0 f397a572 f3d89146 f5b5c347 f5bf0a9f f5cea84f f63b94d3 f64aa1f9 f6724f9e f6757aa0 f6b78704 f6f79c89 f711a68a f79f13ca f7a614d7 f7aa5a43 f7aa798f f8884048 f89c1e97 f8a11d54 f8ab6b7c f8c24f9f f8d164be f9040e00 f90416d5 f99fb934 f9f10ddf fa50509b facd26cd fad72194 fb303318 fb6b4faf fb733abf fb89577a fbad2aca fc4e451a fc6cec41 fdd59025 fdf0f0db fe0e4381 fe108b43 fe262d71 fe283bc4 fe60c4b5 feb82115 fefb9ac1 ff9c5038 ffb354c8 ffbf52ff'.split(' ').filter(Boolean));
+const VOIX_SAMPLE = 'Bonjour ! C’est avec cette voix que je lirai les textes du parcours.';
+const h32 = t => { let x = 0x811c9dc5; for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x.toString(16).padStart(8, '0'); };
+const voix = () => (DB.voix && VOIX[DB.voix]) ? DB.voix : VOIX_DEF;
+const recUrl = (txt, v) => { v = v || voix(); if (v === 'device' || !REC_OK) return null; const k = h32(txt); return AUDIO_HAS.has(k) ? `${AUDIO_BASE}${v}/${k}.mp3` : null; };
+let AUD = null;
+const audioEl = () => AUD || (AUD = new Audio());
+const synCancel = () => { try { if (TTS_OK) speechSynthesis.cancel(); } catch (e) {} };
 const TTS = { el: null, btn: null, chunks: [], i: 0, state: 'idle', token: 0, lang: 'fr', label: '' };
 const ICON = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -5841,27 +5877,62 @@ function drawBar() {
 }
 function speakCurrent() {
   if (TTS.i >= TTS.chunks.length) return ttsStop();
-  const u = new SpeechSynthesisUtterance(TTS.chunks[TTS.i]);
+  const txt = TTS.chunks[TTS.i], tok = ++TTS.token;
+  const next = () => { if (tok !== TTS.token || TTS.state !== 'playing') return; TTS.i++; speakCurrent(); };
+  const url = TTS.lang === 'fr' ? recUrl(txt) : null;
+  if (url) {   // phrase enregistrée
+    TTS.mode = 'rec';
+    const a = audioEl();
+    a.onended = next;
+    a.onerror = () => { if (tok === TTS.token && TTS.state === 'playing') synthSpeak(txt, tok, next); };
+    a.src = url; a.playbackRate = rate(); try { a.preservesPitch = true; } catch (e) {}
+    const pr = a.play(); if (pr && pr.catch) pr.catch(() => { if (tok === TTS.token && TTS.state === 'playing') synthSpeak(txt, tok, next); });
+    const nu = TTS.chunks[TTS.i + 1] && recUrl(TTS.chunks[TTS.i + 1]);   // la phrase suivante se charge pendant la lecture
+    if (nu && window.fetch) fetch(nu).catch(() => {});
+    return;
+  }
+  synthSpeak(txt, tok, next);
+}
+/* Lexique du professeur, aussi pour la voix de l’appareil (mêmes règles que les enregistrements) */
+const PRON = [[/V~\s*AC/g, 'V A C'], [/(^|\s)2e(?=\s|$)/g, '$1deuxième'], [/(^|\s)3e(?=\s|$)/g, '$1troisième'],
+  [/pôle\s*\+/g, 'pôle positif'], [/pôle\s*(−|moins)/g, 'pôle négatif'], [/borne\s*\+/g, 'borne positive'], [/borne\s*(−|moins)/g, 'borne négative'],
+  [/\bCH ?(I|1)\b/g, 'Channel 1'], [/\bGD\b/g, 'Ground'], [/\bY POS\b/g, 'Y position'], [/\bX POS\b/g, 'X position'],
+  [/\bVOLTS DIV\b/g, 'Volts per division'], [/\bTIME DIV\b/g, 'Time per division'], [/\ben ms\b/g, 'en millisecondes'], [/\ben s\b(?![’'])/g, 'en secondes']];
+const pron = t => PRON.reduce((x, [a, b]) => x.replace(a, b), t);
+/* voix de l’appareil : phrases non enregistrées, ou voix choisie par l’élève */
+function synthSpeak(txt, tok, next) {
+  TTS.mode = 'syn';
+  if (!TTS_OK) return next();
+  const u = new SpeechSynthesisUtterance(TTS.lang === 'fr' ? pron(txt) : txt);
   u.lang = TTS.lang === 'fr' ? 'fr-FR' : TTS.lang === 'en' ? 'en-GB' : TTS.lang;
   const v = pickVoice(TTS.lang); if (v) u.voice = v;
   u.rate = rate();
-  const tok = ++TTS.token;
-  u.onend = () => { if (tok !== TTS.token || TTS.state !== 'playing') return; TTS.i++; speakCurrent(); };
-  u.onerror = e => { if (tok !== TTS.token || TTS.state !== 'playing') return; if (e.error === 'interrupted' || e.error === 'canceled') return; TTS.i++; speakCurrent(); };
+  u.onend = next;
+  u.onerror = e => { if (tok !== TTS.token || TTS.state !== 'playing') return; if (e.error === 'interrupted' || e.error === 'canceled') return; next(); };
   speechSynthesis.speak(u);
   if (speechSynthesis.paused) speechSynthesis.resume();
 }
-function ttsStop() { TTS.token++; TTS.state = 'idle'; TTS.el = null; try { speechSynthesis.cancel(); } catch (e) {} drawBar(); }
-function ttsPause() { if (TTS.state !== 'playing') return; TTS.state = 'paused'; TTS.token++; speechSynthesis.cancel(); drawBar(); }
-function ttsResume() { if (TTS.state !== 'paused') return; TTS.state = 'playing'; drawBar(); speakCurrent(); }
+function ttsStop() { TTS.token++; TTS.state = 'idle'; TTS.el = null; if (AUD) AUD.pause(); synCancel(); drawBar(); }
+function ttsPause() {
+  if (TTS.state !== 'playing') return; TTS.state = 'paused';
+  if (TTS.mode === 'rec' && AUD) AUD.pause(); else { TTS.token++; synCancel(); }
+  drawBar();
+}
+function ttsResume() {
+  if (TTS.state !== 'paused') return; TTS.state = 'playing'; drawBar();
+  if (TTS.mode === 'rec' && AUD && AUD.src && !AUD.ended) { const pr = AUD.play(); if (pr && pr.catch) pr.catch(() => speakCurrent()); }
+  else speakCurrent();
+}
 function ttsToggle(el, btn) {
   if (TTS.el === el && TTS.state !== 'idle') { TTS.state === 'playing' ? ttsPause() : ttsResume(); return; }
-  TTS.token++; try { speechSynthesis.cancel(); } catch (e) {}
+  TTS.token++; if (AUD) AUD.pause(); synCancel();
   TTS.lang = pageLang();
   TTS.el = el; TTS.btn = btn; TTS.i = 0; TTS.chunks = chunkText(speechFor(el)); TTS.state = 'playing';
   const msg = bar.querySelector('.tb-m');
-  loadVoices();
-  if (VOICES.length && !pickVoice(TTS.lang)) { msg.textContent = noVoiceHelp(TTS.lang); msg.hidden = false; } else msg.hidden = true;
+  if (TTS_OK) loadVoices();
+  const needSyn = voix() === 'device' || TTS.lang !== 'fr';
+  if (needSyn && TTS_OK && VOICES.length && !pickVoice(TTS.lang)) { msg.textContent = noVoiceHelp(TTS.lang); msg.hidden = false; } else msg.hidden = true;
+  if (REC_OK && !needSyn) audioEl();
   drawBar();
   speakCurrent();
 }
@@ -5871,7 +5942,8 @@ bar.addEventListener('click', e => {
   else if (b.dataset.a === 'pp') TTS.state === 'playing' ? ttsPause() : ttsResume();
   else if (b.dataset.r) {
     DB.ttsRate = +b.dataset.r; save(); drawBar();
-    if (TTS.state === 'playing') { TTS.token++; speechSynthesis.cancel(); setTimeout(speakCurrent, 60); }
+    if (TTS.mode === 'rec' && AUD) AUD.playbackRate = rate();
+    else if (TTS.state === 'playing') { TTS.token++; synCancel(); setTimeout(speakCurrent, 60); }
   }
 });
 
@@ -5884,7 +5956,7 @@ function addTTS(el) {
   el.insertBefore(b, el.firstChild);
   b.innerHTML = ICON.play; b.setAttribute('aria-label', 'Écouter ce texte'); b.title = 'Écouter ce texte';
 }
-if (TTS_OK) {
+if (TTS_ANY) {
   const decorate = root => { if (root.nodeType !== 1) return; if (root.matches(TTS_SEL)) addTTS(root); root.querySelectorAll(TTS_SEL).forEach(addTTS); };
   new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1 && !n.classList.contains('tts')) decorate(n); }); })
     .observe(document.getElementById('app'), { childList: true, subtree: true });

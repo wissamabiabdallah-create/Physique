@@ -4941,7 +4941,12 @@ function renderObs(body, S, st, i) {
     k = n; cur = null; hold = null;
     if (k >= steps.length) return finishObs();
     const s = steps[k];
-    if (s.check) { phase = 'wait'; if (inSheet) closeSheet(); drawSteps(); schedule(); return; }
+    if (s.check) {
+      phase = 'wait'; if (inSheet) closeSheet(); drawSteps(); schedule();
+      // Réglage à faire : sur grand écran, garder la consigne et l’écran visibles ensemble.
+      if (k > 0 && !isPhone()) requestAnimationFrame(() => { const li = $('li.cur', ol); if (li) fitQuestionAndScreen(li); });
+      return;
+    }
     phase = 'open';
     if (s.info) return showInfo(s);
     hold = s.syn ? null : (s.hold || curHold);

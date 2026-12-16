@@ -4922,7 +4922,7 @@ function renderObs(body, S, st, i) {
     curHold = hold;
     phase = 'open';
     show(qobj, false);
-    if (!inSheet) requestAnimationFrame(() => fitQuestionAndScreen(cur.el));
+    if (!inSheet) { const el = cur.el; requestAnimationFrame(() => fitQuestionAndScreen(el)); }
   }
   // Sur écran large (iPad couché, ordinateur) : garder la question ET l’écran de l’oscilloscope visibles ensemble.
   function fitQuestionAndScreen(el) {
@@ -4946,6 +4946,7 @@ function renderObs(body, S, st, i) {
     if (s.info) return showInfo(s);
     hold = s.syn ? null : (s.hold || curHold);
     show(s.ask, !!s.syn);
+    if (k > 0 && !inSheet && cur) { const el = cur.el; requestAnimationFrame(() => fitQuestionAndScreen(el)); }
   }
   function next() { enter(k + 1); }
   function evaluate() {

@@ -392,6 +392,11 @@ sub{font-size:.72em;}
 .opt[aria-pressed="true"]{border-color:var(--accent);background:rgba(13,72,141,.1);font-weight:700;}
 .opt.good{border-color:var(--ok);background:var(--ok-bg);color:var(--ok);font-weight:700;}
 .opt.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad);}
+.opts.multi .opt{position:relative;}
+.opts.multi .opt[aria-pressed="true"]::after{content:'✓';position:absolute;top:5px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font:700 14px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card);}
+.opts.multi .opt.want{border:2.5px dashed var(--ok);}
+.opts.multi .opt.want[aria-pressed="true"]{border-style:solid;background:var(--ok-bg);}
+.opts.multi .opt.want[aria-pressed="true"]::after,.opts.multi .opt.good[aria-pressed="true"]::after{background:var(--ok);}
 .rows{display:grid;gap:8px;}
 .qrow{display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr) 22px;gap:10px;align-items:center;}
 .qrow .rl{font-weight:700;}
@@ -3429,8 +3434,9 @@ Widgets.write = (q, host, api) => {
       const row = h('div', { class: 'selfrow' });
       const y = h('button', { type: 'button', class: 'btn' }, 'J’avais juste');
       const n = h('button', { type: 'button', class: 'btn ghost' }, 'Je corrige ma réponse');
-      y.addEventListener('click', () => api.selfAssess(true, ta.value));
-      n.addEventListener('click', () => { ta.readOnly = false; ta.focus(); n.remove(); y.textContent = 'J’ai corrigé, je continue'; y.onclick = null; y.addEventListener('click', () => api.selfAssess(false, ta.value), { once: true }); });
+      let corrected = false;
+      y.addEventListener('click', () => api.selfAssess(!corrected, ta.value), { once: true });
+      n.addEventListener('click', () => { corrected = true; ta.readOnly = false; ta.focus(); n.remove(); y.textContent = 'J’ai corrigé, je continue'; });
       row.append(y, n); model.appendChild(row);
       b.remove();
     });
@@ -4646,7 +4652,8 @@ function obsQuestion(q, syn, onCorrect) {
       b.focus({ preventScroll: true });
     } else setTimeout(() => onCorrect(sum), 600);
   };
-  const ansText = () => q.sum || (q.type === 'num' ? `${q.pre ? q.pre + ' ' : ''}${nf(q.answer, 6)}${q.unit ? ' ' + q.unit : ''}` : q.multi ? q.answer.map(i => q.options[i]).join(' ; ') : q.options[q.answer]);
+  const shortNum = () => nf(Number(Number(q.answer).toPrecision(4)), 6);
+  const ansText = () => q.sum || (q.type === 'num' ? `${q.pre ? q.pre + ' ' : ''}${shortNum()}${q.unit ? ' ' + q.unit : ''}` : q.multi ? q.answer.map(i => q.options[i]).join(' ; ') : q.options[q.answer]);
   const summary = () => `<p class="oans">${(syn ? '<span class="otag">Synthèse</span>' : '') + fx(q.prompt)} <b>${fx(ansText())}</b>${q.explain ? ` — ${fx(q.explain)}` : ''}</p>`;
   if (q.type === 'num') {
     const row = h('div', { class: 'onum' });
@@ -4661,7 +4668,7 @@ function obsQuestion(q, syn, onCorrect) {
       if (Math.abs(v - q.answer) <= tol + 1e-12) return finish(summary());
       wrong++;
       const d = q.diag && q.diag(v);
-      say(wrong >= 3 ? `${d ? d + ' ' : ''}La bonne réponse est <b>${fx(ansText())}</b> : écris-la pour continuer.` : (d || 'Ce n’est pas la bonne valeur. Réessaie.') + (wrong >= 2 && q.hint ? ` <i>Indice : ${fx(q.hint)}</i>` : ''));
+      say(wrong >= 3 ? `${d ? d + ' ' : ''}La bonne réponse est <b>${fx(ansText())}</b>. Écris <b>${shortNum()}</b> dans la case, puis appuie sur « Vérifier » pour continuer.` : (d || 'Ce n’est pas la bonne valeur. Réessaie.') + (wrong >= 2 && q.hint ? ` <i>Indice : ${fx(q.hint)}</i>` : ''));
     };
     b.addEventListener('click', go);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
@@ -4675,15 +4682,28 @@ function obsQuestion(q, syn, onCorrect) {
     qb.appendChild(opts);
     const b = h('button', { type: 'button', class: 'btn ochk' }, 'Vérifier');
     qb.appendChild(b);
+    /* Après deux essais faux, les bonnes réponses sont entourées en vert (pointillés) et les choix de l'élève sont effacés :
+       il touche chaque réponse entourée (une coche ✓ montre ce qui est sélectionné), puis vérifie. */
+    let shown = false;
+    const ans = new Set(q.answer);
     b.addEventListener('click', () => {
       if (done) return;
-      if (!sel.size) return say('Sélectionne au moins une réponse.');
-      const ans = new Set(q.answer), ok = sel.size === ans.size && [...sel].every(i => ans.has(i));
-      if (ok) { [...opts.children].forEach((x, i) => x.classList.toggle('good', ans.has(i))); return finish(summary()); }
+      if (!sel.size) return say(shown ? 'Touche chaque réponse entourée en vert (une coche ✓ apparaît), puis appuie sur « Vérifier ».' : 'Sélectionne au moins une réponse.');
+      const ok = sel.size === ans.size && [...sel].every(i => ans.has(i));
+      if (ok) { [...opts.children].forEach((x, i) => { x.classList.remove('want', 'bad'); x.classList.toggle('good', ans.has(i)); }); return finish(summary()); }
       wrong++;
-      [...opts.children].forEach((x, i) => x.classList.toggle('bad', sel.has(i) && !ans.has(i)));
-      if (wrong >= 2) { [...opts.children].forEach((x, i) => x.classList.toggle('good', ans.has(i))); say('Les bonnes réponses sont en vert : sélectionne-les, puis vérifie.'); }
-      else { const miss = [...ans].some(i => !sel.has(i)), extra = [...sel].some(i => !ans.has(i)); say(extra && miss ? 'Certains choix sont faux et il en manque. Observe encore, puis réessaie.' : extra ? 'Tu as sélectionné un choix de trop.' : 'Il manque au moins un choix.'); }
+      const miss = [...ans].filter(i => !sel.has(i)).length, extra = [...sel].filter(i => !ans.has(i)).length;
+      if (wrong >= 2 && !shown) {
+        shown = true; sel.clear();
+        [...opts.children].forEach((x, i) => { x.setAttribute('aria-pressed', 'false'); x.classList.remove('bad'); x.classList.toggle('want', ans.has(i)); });
+        say('Les bonnes réponses sont entourées en vert. J’ai effacé tes choix : touche chaque réponse entourée (une coche ✓ apparaît), puis appuie sur « Vérifier ».');
+      } else if (shown) {
+        [...opts.children].forEach((x, i) => x.classList.toggle('bad', sel.has(i) && !ans.has(i)));
+        say((extra ? 'Un choix coché n’est pas entouré en vert : touche-le pour enlever sa coche. ' : '') + (miss ? 'Au moins une réponse entourée en vert n’a pas de coche ✓ : touche-la. ' : '') + 'Puis appuie sur « Vérifier ».');
+      } else {
+        [...opts.children].forEach((x, i) => x.classList.toggle('bad', sel.has(i) && !ans.has(i)));
+        say(extra && miss ? 'Certains choix sont faux et il en manque. Observe encore, puis réessaie.' : extra ? 'Tu as sélectionné un choix de trop.' : 'Il manque au moins un choix.');
+      }
     });
   } else {
     const opts = h('div', { class: 'opts' + (q.cols ? ' c' + q.cols : '') }), btns = [];
@@ -4695,7 +4715,7 @@ function obsQuestion(q, syn, onCorrect) {
         if (done) return;
         if (oi === q.answer) { [...opts.children].forEach(x => x.classList.remove('bad')); b.classList.add('good'); return finish(summary()); }
         wrong++; b.classList.add('bad');
-        say(wrong >= 2 ? 'Regarde la réponse en vert, puis continue.' : (q.why && q.why[oi]) || 'Observe encore la simulation, puis réessaie.');
+        say(wrong >= 2 ? 'La bonne réponse est en vert : touche-la pour continuer.' : (q.why && q.why[oi]) || 'Observe encore la simulation, puis réessaie.');
         if (wrong >= 2) btns[q.answer].classList.add('good');
       });
       opts.appendChild(b);

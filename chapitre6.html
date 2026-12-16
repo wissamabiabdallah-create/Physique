@@ -1982,7 +1982,7 @@ textarea{width:100%;max-width:640px;border:1.5px solid var(--line);border-radius
     return t === '' ? NaN : Number(t);
   }
   function check(){
-    const fields = exFields(); let all = true, empty = false; const res = {};
+    const fields = exFields(); let all = true, empty = false, badNum = false; const res = {};
     if (S.ex.revealed) return;
     for (const [id, , unit, exp] of fields){
       const mk = $(`#mk_${id}`);
@@ -1994,8 +1994,8 @@ textarea{width:100%;max-width:640px;border:1.5px solid var(--line);border-radius
         if (!ok) all = false;
         continue;
       }
-      const v = parseNum($(`#ex_${id}`).value);
-      if (isNaN(v)){ mk.textContent = ''; mk.className = 'mark'; all = false; empty = true; continue; }
+      const raw = $(`#ex_${id}`).value.trim(), v = parseNum(raw);
+      if (isNaN(v)){ all = false; if (raw){ badNum = true; mk.textContent = '✗'; mk.className = 'mark bad'; } else { empty = true; mk.textContent = ''; mk.className = 'mark'; } continue; }
       const ok = Math.abs(v - exp) <= Math.max(0.05 * Math.abs(exp), 0.02);
       mk.textContent = ok ? '✓' : '✗'; mk.className = 'mark ' + (ok ? 'ok' : 'bad');
       res[id] = { ok, v };
@@ -2006,6 +2006,7 @@ textarea{width:100%;max-width:640px;border:1.5px solid var(--line);border-radius
     renderScore();
     if (all) $('#exFeedback').innerHTML = '<p class="good">' + (S.exRich ? 'Toutes les réponses sont justes.' : 'Toutes les valeurs sont justes.') + '</p>';
     else if (empty) $('#exFeedback').innerHTML = S.exRich ? '<p class="no">Réponds aux trois questions avant de vérifier.</p>' : '<p class="no">Remplis toutes les cases avant de vérifier.</p>';
+    else if (badNum) $('#exFeedback').innerHTML = '<p class="no">Écris seulement un nombre dans la case marquée ✗, sans l’unité (la virgule est acceptée).</p>';
     else if (S.exRich) $('#exFeedback').innerHTML = '<p class="no">Corrige les réponses marquées ✗.</p>';   // le défi ajoute le détail
     else $('#exFeedback').innerHTML = '<p class="no">Corrige les valeurs marquées ✗.</p>' + (e.type === 'continue'
       ? '<p>Pense à : <i>U</i><sub>YM</sub> = <i>y</i> × S<sub>V</sub>. La tension est positive si la trace est au-dessus de la ligne de zéro, négative si elle est en dessous.</p>'
@@ -2926,6 +2927,7 @@ const parseNum = v => {
   return +m[1] * Math.pow(10, e);
 };
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const notNumMsg = v => /\d/.test(v) && /[a-zµΩ°%]/i.test(String(v).replace(/^\s*[-−+]?\d[\d\s.,]*[x×*]\s*10\^?[-−]?\d+\s*$/i, '').replace(/\d[eE][-−+]?\d/g, '')) ? 'Écris seulement le nombre, sans l’unité : elle est déjà écrite à côté de la case.' : 'Écris un nombre (la virgule est acceptée).';
 
 /* Aléa reproductible pour les variantes */
 function rng(seed) {
@@ -3189,7 +3191,7 @@ Widgets.num = (q, host, api) => {
       const k = f.units ? f.units[+$('select', rows[i]).value].k : 1;
       return { raw: v, si: v * k, k };
     });
-    if (vals.some(v => isNaN(v.raw))) return api.empty('Écris un nombre dans chaque case (la virgule est acceptée).');
+    if (vals.some(v => isNaN(v.raw))) return api.empty(rows.some(r => notNumMsg($('input', r).value).includes('unité')) ? 'Écris seulement le nombre dans chaque case, sans l’unité (la virgule est acceptée).' : 'Écris un nombre dans chaque case (la virgule est acceptée).');
     let all = true, msg = null;
     const swapped = q.anyOrder && q.fields.length === 2 && near(vals[0].si, q.fields[1].answer, tolOf(q.fields[1])) && near(vals[1].si, q.fields[0].answer, tolOf(q.fields[0]));   // « de 12 à −12 » accepté
     q.fields.forEach((f, i) => {
@@ -4313,7 +4315,7 @@ const SECT_FIELDS = [
       const w = normWords(v), alt = w.some(x => likeWord(x, ['alternative', 'alternatif'], 'altern')), sin = w.some(x => likeWord(x, ['sinusoidale', 'sinusoidal'], 'sinus'));
       if (alt && sin) return { ok: true };
       if (w.some(x => x.startsWith('contin'))) return { msg: 'Une tension continue donnerait une droite horizontale. Regarde la forme de l’oscillogramme et son signe.', st: 7 };
-      if (alt) return { msg: 'Oui, elle est alternative. Précise aussi la forme de son oscillogramme.', st: 8 };
+      if (alt) return { msg: 'Oui, elle est alternative. Précise aussi la forme de son oscillogramme.', st: 7 };
       if (sin) return { msg: 'Oui, son oscillogramme est une sinusoïde. Précise aussi : la tension est-elle tantôt positive, tantôt négative ?', st: 7 };
       return { msg: 'Ce type n’est pas juste. Regarde la forme de l’oscillogramme et son signe.', st: 7 };
     }, hint: 'Deux mots : son signe change (alternative) et sa forme est celle d’une sinusoïde.' },
@@ -4664,7 +4666,7 @@ function obsQuestion(q, syn, onCorrect) {
     const go = () => {
       if (done) return;
       const v = parseNum(inp.value);
-      if (isNaN(v)) return say('Écris un nombre (avec une virgule si besoin).');
+      if (isNaN(v)) return say(q.unit ? notNumMsg(inp.value) : 'Écris un nombre (avec une virgule si besoin).');
       if (Math.abs(v - q.answer) <= tol + 1e-12) return finish(summary());
       wrong++;
       const d = q.diag && q.diag(v);
@@ -5189,7 +5191,7 @@ function renderDefiSecteur(id) {
   const fillSentence = () => ['um', 'u', 't', 'f'].forEach(k => $(`[data-v="${k}"]`, sec).textContent = (M[k].value || '').trim());
   function measuresOk() {
     const V = { um: parseNum(M.um.value), t: parseNum(M.t.value) };
-    return Object.keys(NUM).map(k => { const x = parseNum(M[k].value); return [k, isNaN(x) ? { msg: 'Écris un nombre (la virgule est acceptée).' } : NUM[k].test(x, V)]; });
+    return Object.keys(NUM).map(k => { const x = parseNum(M[k].value); return [k, isNaN(x) ? { msg: notNumMsg(M[k].value) } : NUM[k].test(x, V)]; });
   }
   function score(typOk) {
     const r = Object.fromEntries(measuresOk().map(([k, v]) => [k, !!v.ok]));
@@ -5221,7 +5223,7 @@ function renderDefiSecteur(id) {
     if ((a0 && s1) || (s0 && a1)) return { ok: true };
     if (w.flat().some(x => x.startsWith('contin'))) return { msg: 'Une tension continue donnerait une droite horizontale. Regarde la forme de l’oscillogramme et son signe.', st: 7 };
     if (!(a0 || a1)) return { msg: 'Il manque un mot : la tension est-elle tantôt positive, tantôt négative ?', st: 7 };
-    return { msg: 'Il manque un mot : quelle est la forme de son oscillogramme ?', st: 8 };
+    return { msg: 'Il manque un mot : quelle est la forme de son oscillogramme ?', st: 7 };
   }
   function check2() {
     const fb = $('[data-fb2]', sec);

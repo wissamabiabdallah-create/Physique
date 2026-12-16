@@ -4922,7 +4922,20 @@ function renderObs(body, S, st, i) {
     curHold = hold;
     phase = 'open';
     show(qobj, false);
-    if (!inSheet) requestAnimationFrame(() => { const r = cur.el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) cur.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    if (!inSheet) requestAnimationFrame(() => fitQuestionAndScreen(cur.el));
+  }
+  // Sur écran large (iPad couché, ordinateur) : garder la question ET l’écran de l’oscilloscope visibles ensemble.
+  function fitQuestionAndScreen(el) {
+    const r = el.getBoundingClientRect();
+    const scr = $('#scopeSim .scope-a .bezel') || $('#scopeSim .scope-a');
+    const sr = scr && scr.offsetParent ? scr.getBoundingClientRect() : null;
+    let dy = 0;
+    if (sr && sr.top > r.bottom - 4) {
+      const need = sr.bottom + 12 - innerHeight;
+      if (need > 0) dy = Math.min(need, r.top - 70);
+      else if (r.top < 60) dy = r.top - 70;
+    } else if (r.top < 60 || r.bottom > innerHeight) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (Math.abs(dy) > 8) window.scrollBy({ top: dy, behavior: 'smooth' });
   }
   function enter(n) {
     k = n; cur = null; hold = null;

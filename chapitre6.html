@@ -2094,7 +2094,7 @@ textarea{width:100%;max-width:640px;border:1.5px solid var(--line);border-radius
     sv: () => SV[S.svIdx], sh: () => SH[S.shIdx], f: () => FREQS[S.fIdx],
     reset(){ Object.assign(S, initialState()); prevEx = null; $('#exFeedback').innerHTML = ''; lastKey = ''; updateUI(); },
     exerciseMode(choice, opt){ S.mode = 'exercice'; S.exRich = !!(opt && opt.rich); if (choice){ S.exChoice = choice; document.querySelectorAll('#exType button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.x === choice))); } newEx(); },
-    freeMode(){ S.mode = 'libre'; S.ex = null; S.aide = false; S.exRich = false; updateUI(); }
+    freeMode(){ S.mode = 'libre'; S.ex = null; S.aide = false; S.exRich = false; const rp = $('#rappel'); if (rp) rp.innerHTML = ''; updateUI(); }   // le rappel d’un exercice ne doit pas rester dans une station
   };
 })();
 

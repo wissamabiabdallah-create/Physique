@@ -5249,7 +5249,7 @@ function renderDefiSecteur(id) {
     if (r.ok) {
       fb.innerHTML = '';
       if (!ch.passed) { ch.passed = true; checkFinish(); renderRailRefresh(); }
-      save(); return done();
+      save(); done(); requestAnimationFrame(() => foot.scrollIntoView({ behavior: 'smooth', block: 'center' })); return;
     }
     ch.fails.type = (ch.fails.type || 0) + 1;
     fb.innerHTML = `<ul><li>${fx(r.msg)}${ch.fails.type >= 2 ? ` <span class="sect-h">Indice : ${fx(SECT_FIELDS[0].hint)}</span>` : ''}</li></ul>`;
@@ -5339,8 +5339,12 @@ function renderDefi(id) {
     if (d.all) {
       if (counted === ex) return;
       counted = ex; ch.wins++;
-      if (ch.wins >= NEED && !ch.passed) { ch.passed = true; checkFinish(); renderRailRefresh(); }
-      save(); drawWins(); return;
+      const justPassed = ch.wins >= NEED && !ch.passed;
+      if (justPassed) { ch.passed = true; checkFinish(); renderRailRefresh(); }
+      save(); drawWins();
+      // Le message « Défi réussi » est sous l’aide et le rappel : on l’amène à l’écran (surtout sur téléphone).
+      if (justPassed) requestAnimationFrame(() => foot.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      return;
     }
     if (!D.rich || !d.res) return;   // une erreur ne retire rien : l’élève corrige et réessaie
     let li = '';

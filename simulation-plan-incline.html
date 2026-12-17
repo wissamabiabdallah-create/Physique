@@ -441,25 +441,25 @@ function render(s){
   }
   // projections of P
   if (isP && s.show.P && s.show.comp && on('proj')){
-    const vpj = vis('proj'), tipX = add(appP, Pxv), tipY = add(appP, Pyv);
-    out.push(`<g opacity="${Math.min(1,vpj*1.4)}">`);
-    line(PTip, add(PTip, add([tipX[0]-PTip[0], tipX[1]-PTip[1]],[0,0]), vpj), COL.Pc, 2, '7 6');
-    line(PTip, add(PTip, [tipY[0]-PTip[0], tipY[1]-PTip[1]], vpj), COL.Pc, 2, '7 6');
-    if (vpj > 0.95){
+    const vpj = vis('proj'), vd = s.dashFirst ? Math.min(1, vpj/0.45) : vpj, vc = s.dashFirst ? Math.max(0, Math.min(1, (vpj-0.55)/0.45)) : vpj, tipX = add(appP, Pxv), tipY = add(appP, Pyv);
+    out.push(`<g opacity="${Math.min(1,vd*1.4)}">`);
+    line(PTip, add(PTip, add([tipX[0]-PTip[0], tipX[1]-PTip[1]],[0,0]), vd), COL.Pc, 2, '7 6');
+    line(PTip, add(PTip, [tipY[0]-PTip[0], tipY[1]-PTip[1]], vd), COL.Pc, 2, '7 6');
+    if (vd > 0.95){
       if (Math.abs(ph.Px)*k > 14) rightAngle(tipX, unit([-Pxv[0],-Pxv[1]]), unit([PTip[0]-tipX[0], PTip[1]-tipX[1]]), 11, COL.Pc);
       if (Math.abs(ph.Py)*k > 14 && Math.abs(ph.Px)*k > 14) rightAngle(tipY, unit([-Pyv[0],-Pyv[1]]), unit([PTip[0]-tipY[0], PTip[1]-tipY[1]]), 11, COL.Pc);
     }
     const sl = (s.step===TH.tri || s.step===TH.form || s.step===TH.why) ? Math.max(0, Math.min(1, s.pxSlide||0)) : 0;
-    out.push(`<g opacity="${(1 - 0.72*sl).toFixed(3)}">`); arrow(appP, Pxv, COL.Pc, lw, vpj);
-    if (vpj > 0.95 && Math.abs(ph.Px)*k > 6){ const ux = unit(Pxv), lp = add(add(tipX, ux, 30*fs), nn, 22*fs); vlabel('P','x', lp[0], lp[1], COL.Pc, s.show.values&&!s.quizHide&&sl<0.5?`${nf(ph.Px)} N`:''); }
+    out.push(`<g opacity="${(1 - 0.72*sl).toFixed(3)}">`); arrow(appP, Pxv, COL.Pc, lw, vc);
+    if (vc > 0.95 && Math.abs(ph.Px)*k > 6){ const ux = unit(Pxv), lp = add(add(tipX, ux, 30*fs), nn, 22*fs); vlabel('P','x', lp[0], lp[1], COL.Pc, s.show.values&&!s.quizHide&&sl<0.5?`${nf(ph.Px)} N`:''); }
     out.push('</g>');
-    arrow(appP, Pyv, COL.Pc, lw, vpj);
-    if (sl > 0 && vpj > 0.95){ // Px slides down, parallel to itself, onto the side opposite alpha
+    arrow(appP, Pyv, COL.Pc, lw, vc);
+    if (sl > 0 && vc > 0.95){ // Px slides down, parallel to itself, onto the side opposite alpha
       const e = sl < 0.5 ? 2*sl*sl : 1 - Math.pow(-2*sl + 2, 2)/2, o = add(appP, Pyv, e);
       arrow(o, Pxv, COL.Pc, lw*1.15, 1);
       if (sl > 0.98 && Math.abs(ph.Px)*k > 6){ const uy = unit(Pyv), m = add(o, Pxv, 0.5), lp = add(add(m, uy, -34*fs), unit(Pxv), -6*fs); vlabel('P','x', lp[0], lp[1], COL.Pc, ''); }
     }
-    if (vpj > 0.95){
+    if (vc > 0.95){
       const ux = unit(Pxv), uy = unit(Pyv);
       const lp2 = add(add(tipY, uy, 26*fs), ex, -30*fs*(ph.Px>=0?1:-1)*(1));
       vlabel('P','y', lp2[0], lp2[1], COL.Pc, s.show.values&&!s.quizHide?`${nf(ph.Py)} N`:'');
@@ -505,26 +505,26 @@ function render(s){
       }
     }
     if (on('proj')){
-      const vpj = vis('proj');
-      out.push(`<g opacity="${Math.min(1, vpj*1.4)}">`);
-      line(Ttip, add(Ttip, [tipX[0]-Ttip[0], tipX[1]-Ttip[1]], vpj), COL.Tc, 2, '7 6');
-      if (Math.abs(ph.Ty)*k > 2) line(Ttip, add(Ttip, [tipY[0]-Ttip[0], tipY[1]-Ttip[1]], vpj), COL.Tc, 2, '7 6');
-      if (vpj > 0.95 && Math.abs(ph.Tx)*k > 14 && Math.abs(ph.Ty)*k > 14){
+      const vpj = vis('proj'), vd = s.dashFirst ? Math.min(1, vpj/0.45) : vpj, vc = s.dashFirst ? Math.max(0, Math.min(1, (vpj-0.55)/0.45)) : vpj;
+      out.push(`<g opacity="${Math.min(1, vd*1.4)}">`);
+      line(Ttip, add(Ttip, [tipX[0]-Ttip[0], tipX[1]-Ttip[1]], vd), COL.Tc, 2, '7 6');
+      if (Math.abs(ph.Ty)*k > 2) line(Ttip, add(Ttip, [tipY[0]-Ttip[0], tipY[1]-Ttip[1]], vd), COL.Tc, 2, '7 6');
+      if (vd > 0.95 && Math.abs(ph.Tx)*k > 14 && Math.abs(ph.Ty)*k > 14){
         rightAngle(tipX, unit([-Txv[0],-Txv[1]]), unit([Ttip[0]-tipX[0], Ttip[1]-tipX[1]]), 11, COL.Tc);
         rightAngle(tipY, unit([-Tyv[0],-Tyv[1]]), unit([Ttip[0]-tipY[0], Ttip[1]-tipY[1]]), 11, COL.Tc);
       }
       const sl = tStep ? Math.max(0, Math.min(1, s.pxSlide||0)) : 0;
-      arrow(G0, Txv, COL.Tc, lw, vpj);
+      arrow(G0, Txv, COL.Tc, lw, vc);
       out.push(`<g opacity="${(1 - 0.72*sl).toFixed(3)}">`);
-      if (Math.abs(ph.Ty)*k > 2) arrow(G0, Tyv, COL.Tc, lw, vpj);
-      if (vpj > 0.95 && Math.abs(ph.Ty)*k > 10){ const uy = unit(Tyv), c = add(add(tipY, uy, 26*fs), ex, -34*fs); vlabel('T','y', c[0], c[1], COL.Tc, s.show.values && sl < 0.5 ? `${nf(ph.Ty)} N` : ''); }
+      if (Math.abs(ph.Ty)*k > 2) arrow(G0, Tyv, COL.Tc, lw, vc);
+      if (vc > 0.95 && Math.abs(ph.Ty)*k > 10){ const uy = unit(Tyv), c = add(add(tipY, uy, 26*fs), ex, -34*fs); vlabel('T','y', c[0], c[1], COL.Tc, s.show.values && sl < 0.5 ? `${nf(ph.Ty)} N` : ''); }
       out.push('</g>');
-      if (sl > 0 && vpj > 0.95 && Math.abs(ph.Ty)*k > 2){ // Ty slides along x'x, parallel to itself, onto the side opposite beta
+      if (sl > 0 && vc > 0.95 && Math.abs(ph.Ty)*k > 2){ // Ty slides along x'x, parallel to itself, onto the side opposite beta
         const e = sl < 0.5 ? 2*sl*sl : 1 - Math.pow(-2*sl + 2, 2)/2, o = add(G0, Txv, e);
         arrow(o, Tyv, COL.Tc, lw*1.15, 1);
         if (sl > 0.98 && Math.abs(ph.Ty)*k > 10){ const m = add(o, Tyv, 0.5), lp = add(m, unit(Txv), 30*fs); vlabel('T','y', lp[0], lp[1], COL.Tc, ''); }
       }
-      if (vpj > 0.95){
+      if (vc > 0.95){
         const ux = unit(Txv);
         const a = add(add(tipX, ux, 30*fs), nn, -26*fs); vlabel('T','x', a[0], a[1], COL.Tc, s.show.values ? `${nf(ph.Tx)} N` : '');
       }
@@ -595,7 +595,7 @@ return {defaults, physics, render, geom, tForUniform, STEPS, NSTEP, TH, STEPS_T,
 (function(){
 "use strict";
 const sv = document.getElementById('sc'), $ = id => document.getElementById(id), nf = CORE.nf;
-const S = Object.assign(CORE.defaults(), {mode:'P', T:30, beta:25, F:20, f:8, step:1, stepProg:1});
+const S = Object.assign(CORE.defaults(), {mode:'P', T:30, beta:25, F:20, f:8, step:1, stepProg:1, dashFirst:true});
 Object.assign(S.show, {R:false, v:false, sum:false});
 let stepAnim = null;
 const MODES = {
@@ -735,7 +735,8 @@ function setStep(n, anim){
   if (anim === false) return;
   const t0 = performance.now();
   const slideStep = (S.mode === 'P' && S.step === CORE.TH.tri) || (S.mode === 'T' && S.step === CORE.THT.tri);
-  const go = ts => { const e = ts - t0; S.stepProg = Math.min(1, Math.max(0, e/900));
+  const projStep = (S.mode === 'P' && S.step === CORE.TH.proj) || (S.mode === 'T' && S.step === CORE.THT.proj), dur = projStep ? 2600 : 900; // dashed lines first, then the components
+  const go = ts => { const e = ts - t0; S.stepProg = Math.min(1, Math.max(0, e/dur));
     if (slideStep) S.pxSlide = Math.min(1, Math.max(0, (e - 1300)/1600)); // Px slides down to the side opposite alpha
     draw(); if (S.stepProg < 1 || (slideStep && S.pxSlide < 1)) stepAnim = requestAnimationFrame(go); };
   stepAnim = requestAnimationFrame(go);

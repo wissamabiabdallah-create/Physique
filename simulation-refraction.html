@@ -256,7 +256,10 @@ function draw2(){
   if (S.rows.length >= 2){ const ks = S.rows.filter(r => r.s2>0.01).map(r => r.s1/r.s2); if (ks.length){ const m = ks.reduce((p,q)=>p+q,0)/ks.length;
     t += `<br>Moyenne de sin i₁ / sin i₂ : <b class="big">${nf(m,2)}</b>`; if (!S.ex2) t += `<br>Comme n₁ = 1 : n₂ = sin i₁ / sin i₂ ≈ ${nf(m,2)}.`; } }
   $('info2').innerHTML = t;
-  $('m2b').disabled = S.ex2;
+  const sel=$('m2b'); let mo=sel.querySelector('option[value="myst"]');
+  if (S.ex2){ if (!mo){ mo=document.createElement('option'); mo.value='myst'; mo.textContent='milieu mystère (n = ?)'; sel.appendChild(mo); } sel.value='myst'; }
+  else { if (mo) mo.remove(); sel.value=S.m2b; }
+  sel.disabled = S.ex2;
 }
 function addRow(){ const i1=S.i1b, i2 = Math.round(i2b()); // lecture arrondie au degré
   const s1=Math.sin(i1*RAD), s2=Math.sin(i2*RAD); S.rows = S.rows.filter(r => r.i1!==i1); S.rows.push({i1, i2, s1, s2}); S.rows.sort((p,q)=>p.i1-q.i1); if (S.rows.length>8) S.rows.shift();

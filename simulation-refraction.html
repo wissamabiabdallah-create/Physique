@@ -230,9 +230,16 @@ function draw1(){
 // glisser la source
 let drag=false;
 function cpos(e){ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*W/r.width, (e.clientY-r.top)*H/r.height]; }
-cv.addEventListener('pointerdown', e => { if (S.tab!==1) return; const p=cpos(e), s=P(S.i1,true,-1); if (Math.hypot(p[0]-s[0],p[1]-s[1])<40){ drag=true; cv.setPointerCapture(e.pointerId); } });
+function hit1(e){ const r=cv.getBoundingClientRect(), p=cpos(e), s=P(S.i1,true,-1), tol=Math.max(40, 30*W/r.width);
+  if (Math.hypot(p[0]-s[0],p[1]-s[1])<tol) return true;
+  const vx=s[0]-I[0], vy=s[1]-I[1]; let t=((p[0]-I[0])*vx+(p[1]-I[1])*vy)/(vx*vx+vy*vy); t=Math.max(0.15,Math.min(1,t));
+  return Math.hypot(p[0]-I[0]-t*vx, p[1]-I[1]-t*vy) < tol; }
+cv.addEventListener('pointerdown', e => { if (S.tab!==1 || !hit1(e)) return; drag=true; e.preventDefault(); cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { if (!drag) return; const p=cpos(e); const dx=I[0]-p[0], dy=I[1]-p[1]; if (dy<=0) return; S.i1 = Math.max(0, Math.min(89, Math.round(Math.atan2(Math.max(dx,0), dy)*DEG))); $('i1').value=S.i1; draw1(); });
-cv.addEventListener('pointerup', () => drag=false);
+['pointerup','pointercancel'].forEach(t => cv.addEventListener(t, () => drag=false));
+// tactile : quand le doigt est sur le rayon, la page ne défile pas ; ailleurs, elle défile normalement
+cv.addEventListener('touchstart', e => { if (S.tab===1 && e.touches.length===1 && hit1(e.touches[0])) e.preventDefault(); }, {passive:false});
+cv.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, {passive:false});
 
 // ---------------------------------------------------------------- onglet 2
 const n2b = () => S.ex2 ? S.nx : M(S.m2b).n;

@@ -102,6 +102,13 @@ label.chk input{width:22px;height:22px;accent-color:var(--bleu);flex:none}
 .dots{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-left:auto}
 .dots i{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block}
 .dots i.on{background:var(--bleu)}
+.dedi{position:relative;margin:4px 0 16px;padding:14px 20px 14px 64px;border-radius:16px;background:linear-gradient(120deg,var(--bleu) 0%,#1565B0 55%,var(--ciel) 100%);color:#fff;box-shadow:0 6px 18px rgba(13,72,141,.22);overflow:hidden}
+.dedi::before{content:"★";position:absolute;left:18px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:var(--soleil);color:var(--bleu);font-size:20px;line-height:34px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.dedi::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.08)}
+.dedi .d1{display:block;font-size:1.3rem;font-weight:700;letter-spacing:.2px}
+.dedi .d1 b{color:var(--soleil)}
+.dedi .d2{display:block;margin-top:2px;font-size:1.02rem;font-style:italic;opacity:.95}
+@media (max-width:620px){.dedi{padding:12px 14px 12px 54px}.dedi::before{left:12px;width:30px;height:30px;line-height:30px;font-size:17px}.dedi .d1{font-size:1.08rem}.dedi .d2{font-size:.92rem}}
 .hide{display:none!important}
 @media (max-width:620px){.fsel{grid-template-columns:1fr 1fr}.say .w{display:none}}
 </style>
@@ -115,6 +122,7 @@ label.chk input{width:22px;height:22px;accent-color:var(--bleu);flex:none}
 </div></header>
 <main>
 <h1>Plan incliné : projeter une force sur les axes x'x et y'y</h1>
+<p class="dedi"><span class="d1">Dédiée aux élèves de la <b>2 As A</b></span><span class="d2">par M. Wissam</span></p>
 <div class="grid">
   <section>
     <div class="stagewrap">

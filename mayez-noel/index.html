@@ -263,6 +263,8 @@
   <p><b>Micro : Mayez répond en parlant</b></p>
   <div class="rangee" id="choixMicro"></div>
   <p id="noteMicro" style="font-size:13px"></p>
+  <p><b>Comment le téléphone dit « Mayez »</b> (touche pour écouter)</p>
+  <div class="rangee" id="choixPrenom"></div>
   <p><b>Sapins avant chaque cadeau</b></p>
   <div class="rangee" id="choixNombre"></div>
   <p><b>Essayer</b></p>
@@ -326,8 +328,9 @@
 const THEMES = {
   noel: {
     titre: "Mayez", sousTitre: "à Noël",
-    prenom: "Mayez", prenomVoix: "Maïèze",       // secours si l'enregistrement du prénom ne se charge pas
-    prenomAudio: "sons/prenom.mp3",               // le prénom dit par papa : joué à la place de la voix du téléphone
+    prenom: "Mayez",
+    // orthographe donnée à la voix du téléphone pour qu'elle dise « Ma-yèz » ; modifiable dans « Parents »
+    prenomVoix: "Maillèze", prenomChoix: ["Maillèze", "Mâyèze", "Maïèze"],
     emojiCible: "🎄", emojiCadeau: "🎁",
     dessinerCible: (ctx, x, y, h, t, brille) => dessinerSapin(ctx, x, y, h, t, brille),
     voix: {
@@ -416,21 +419,9 @@ const Voix = {
     };
     choisir(); speechSynthesis.onvoiceschanged = choisir;
   },
-  // charge l'enregistrement du prénom (après le premier appui, quand le son est débloqué)
-  async chargerNom() {
-    if (this.nom || !Son.ctx || !THEME.prenomAudio) return;
-    try { const r = await fetch(THEME.prenomAudio); const buf = await r.arrayBuffer(); this.nom = await new Promise((ok, ko) => Son.ctx.decodeAudioData(buf, ok, ko)); } catch (e) { this.nom = null; }
-  },
-  jouerNom() {
-    return new Promise(res => {
-      if (!this.nom || !Son.ctx) { this.parler(THEME.prenomVoix, "fr").then(res); return; }
-      const src = Son.ctx.createBufferSource(), g = Son.ctx.createGain(); g.gain.value = 1;
-      src.buffer = this.nom; src.connect(g).connect(Son.ctx.destination); this.source = src;
-      const secours = setTimeout(res, this.nom.duration * 1000 + 300);
-      src.onended = () => { clearTimeout(secours); this.source = null; setTimeout(res, 60); };
-      src.start();
-    });
-  },
+  chargerNom() {},
+  // le prénom tel que la voix du téléphone doit le lire
+  nomParle() { return Sauve.data.prenomVoix || THEME.prenomVoix; },
   // une seule phrase, sans prénom
   parler(texte, lang = "fr", opts = {}) {
     return new Promise(res => {
@@ -446,17 +437,12 @@ const Voix = {
       speechSynthesis.speak(u);
     });
   },
-  // dit une phrase ; « {p} » est remplacé par le prénom enregistré ; la promesse se résout à la fin
+  // dit une phrase ; « {p} » est remplacé par le prénom écrit pour la voix ; la promesse se résout à la fin
   async dire(texte, lang = "fr", opts = {}) {
     if (opts.couper !== false) this.stop();
-    const g = this.gen, morceaux = texte.split("{p}");
-    for (let i = 0; i < morceaux.length; i++) {
-      if (g !== this.gen) return;
-      await this.parler(morceaux[i], lang, opts);
-      if (i < morceaux.length - 1 && g === this.gen) await this.jouerNom();
-    }
+    await this.parler(texte.split("{p}").join(this.nomParle()), lang, opts);
   },
-  stop() { this.gen++; if (this.ok) speechSynthesis.cancel(); if (this.source) { try { this.source.stop(); } catch (e) {} this.source = null; } }
+  stop() { this.gen++; if (this.ok) speechSynthesis.cancel(); }
 };
 Voix.init();
 
@@ -1577,6 +1563,8 @@ $("btnParents").onclick = () => {
     [[false, "🔇 Éteint"], [true, "🎤 Allumé"]].forEach(([v, t]) => { const b = document.createElement("button"); b.className = "choix" + ((Sauve.data.micro === true) === v ? " actif" : ""); b.textContent = t; b.onclick = () => { Sauve.data.micro = v; Ecoute.refuse = false; Sauve.ecrire(); $("btnParents").onclick(); }; m.appendChild(b); });
     $("noteMicro").textContent = "Mayez répète les mots et compte en anglais à voix haute, et le jeu dit si c'est juste. Sur iPhone, Safari peut envoyer sa voix au service de reconnaissance d'Apple pour la comprendre ; le jeu, lui, ne garde rien. Éteint : il répond en touchant l'écran.";
   }
+  const pr = $("choixPrenom"); pr.innerHTML = "";
+  THEME.prenomChoix.forEach(n => { const b = document.createElement("button"); b.className = "choix" + (Voix.nomParle() === n ? " actif" : ""); b.textContent = "🔊 " + n; b.onclick = () => { Son.debloquer(); Sauve.data.prenomVoix = n; Sauve.ecrire(); pr.querySelectorAll("button").forEach(x => x.classList.toggle("actif", x === b)); Voix.dire("Bravo " + n + " !"); }; pr.appendChild(b); });
   const essai = (txt, f) => { const b = document.createElement("button"); b.className = "choix"; b.textContent = txt; b.onclick = () => { Son.debloquer(); Voix.chargerNom(); Voix.dire(" "); cacher("parents"); cacher("accueil"); f(); }; e.appendChild(b); };
   Object.keys(DEFIS).forEach(k => essai(NOMS_DEFIS[k] || k, () => { Jeu.etat = "essai"; Jeu.ordreDefis = [k]; lancerDefi(); }));
   essai("🎁 Cadeau", () => ouvrirCadeau(true));

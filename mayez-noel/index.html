@@ -1516,7 +1516,13 @@ async function demanderCamera(video) {
   }
 }
 function fermerCamera() { if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; } $("video").srcObject = null; }
-async function ouvrirCamera() {
+// une seule demande de caméra à la fois : deux demandes en même temps se coupent l'une l'autre sur iPhone
+let camEnCours = null;
+function ouvrirCamera() {
+  if (!camEnCours) camEnCours = ouvrirCameraVraiment().finally(() => { camEnCours = null; });
+  return camEnCours;
+}
+async function ouvrirCameraVraiment() {
   const v = $("video");
   if (camEnDirect(flux)) { if (v.paused) v.play().catch(() => {}); return true; }
   fermerCamera(); camErreur = null;
@@ -1524,9 +1530,37 @@ async function ouvrirCamera() {
   try {
     flux = await demanderCamera({ facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } });
     v.srcObject = flux; await v.play().catch(() => {});
+    surveillerCamera(flux);
     return true;
   } catch (e) { camErreur = e || { name: "Inconnu" }; flux = null; return false; }
 }
+// si l'iPhone coupe ou fige la caméra pendant le jeu, on la relance toute seule
+let relances = [];
+function relancerCamera(raison) {
+  if (!enChasse() || Jeu.etat === "corps" || Ecoute.rec) return;
+  const t = Date.now(); relances = relances.filter(x => t - x < 60000);
+  if (relances.length >= 6) { montrerAideCamera({ name: "Coupée (" + raison + ")" }, "chasse"); return; }
+  relances.push(t);
+  if (flux) { flux.getTracks().forEach(tr => { tr.onended = tr.onmute = tr.onunmute = null; tr.stop(); }); flux = null; }
+  demarrerCameraChasse();
+}
+function surveillerCamera(f) {
+  f.getVideoTracks().forEach(tr => {
+    tr.onended = () => { if (f === flux) relancerCamera("ended"); };
+    tr.onmute = () => setTimeout(() => { if (f === flux && tr.muted) relancerCamera("mute"); }, 1500);
+  });
+}
+// garde-fou : toutes les 2 secondes, on vérifie que l'image avance encore
+let camDernierT = -1, camFigee = 0;
+setInterval(() => {
+  const v = $("video");
+  if (!flux || !enChasse() || Jeu.etat === "corps" || document.hidden || Ecoute.rec) { camFigee = 0; return; }
+  if (!camEnDirect(flux)) { relancerCamera("ended"); return; }
+  if (v.paused) v.play().catch(() => {});
+  if (v.currentTime === camDernierT) { camFigee += 2; if (camFigee >= 4) { camFigee = 0; relancerCamera("figée"); } }
+  else camFigee = 0;
+  camDernierT = v.currentTime;
+}, 2000);
 // message clair pour l'adulte quand la caméra ne s'ouvre pas
 function texteCamera(e) {
   const n = e && e.name;

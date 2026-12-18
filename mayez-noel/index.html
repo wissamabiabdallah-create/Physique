@@ -41,7 +41,7 @@
 
   /* ---------- jeu (HUD) ---------- */
   /* bouton maison commun à tous les écrans du jeu */
-  #retour{position:fixed; z-index:60; left:max(10px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top)); width:56px; height:56px; border-radius:16px; background:rgba(0,0,0,.45); font-size:30px; display:none}
+  #retour{position:fixed; z-index:60; left:max(10px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top)); width:56px; height:56px; border-radius:16px; background:rgba(0,0,0,.45); border:2px solid rgba(255,255,255,.6); font-size:30px; display:none}
   #retour.visible{display:block}
   #maison,#decoSortir,#corpsSortir{visibility:hidden}
   #defiHaut{padding-left:64px}
@@ -1512,7 +1512,7 @@ $("jouer").onclick = () => {
   cacher("accueil"); $("hud").classList.add("visible");
   Jeu.demarrer(); majBonus();
   // si aucun capteur ne répond (ordinateur), on regarde autour en glissant le doigt
-  setTimeout(() => { if (Vue.mode !== "capteur") { Vue.mode = "glisser"; Vue.majGlisser(); $("glisse").style.display = "block"; setTimeout(() => $("glisse").style.display = "none", 3500); } }, 1500);
+  setTimeout(() => { if (Jeu.etat === "accueil") return; if (Vue.mode !== "capteur") { Vue.mode = "glisser"; Vue.majGlisser(); $("glisse").style.display = "block"; setTimeout(() => $("glisse").style.display = "none", 3500); } }, 1500);
 };
 $("maison").onclick = () => {
   Voix.stop(); Ecoute.arreter(); Musique.arreter(); genDefi++; genFete++; Jeu.etat = "accueil"; Jeu.cible = null; Bonus.actuel = null; placerBonus(null); placerBouton(null);

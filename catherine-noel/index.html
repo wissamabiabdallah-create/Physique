@@ -14,6 +14,12 @@
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
   html,body{margin:0; height:100%; overflow:hidden; background:radial-gradient(circle at 50% 30%, #6d4c41 0%, #3e2723 55%, #1b0f0b 100%); font-family:"Chalkboard SE","Comic Sans MS","Trebuchet MS",system-ui,sans-serif; color:var(--blanc); touch-action:none; overscroll-behavior:none}
   #video{position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; background:transparent}
+  #camAide{position:fixed; inset:0; z-index:70; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.65); padding:20px}
+  #camAide.visible{display:flex}
+  #camAide .boite{background:#fffdf6; color:#222; border-radius:24px; padding:20px; max-width:460px; max-height:90vh; overflow:auto; font-family:system-ui,sans-serif; font-size:18px; line-height:1.45; text-align:center; -webkit-user-select:text; user-select:text}
+  #camAide button{margin:12px 6px 0; padding:14px 18px; border-radius:18px; font-size:20px; font-weight:bold; background:#2e7d32; color:#fff}
+  #camAide button.second{background:#757575}
+  #camCode{font-size:13px; color:#888; margin-top:8px}
   #scene{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:block}
   .ecran{position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
   .ecran.visible{display:flex}
@@ -230,6 +236,7 @@
 <canvas id="scene"></canvas>
 
 <button id="retour" aria-label="Accueil">🏠</button>
+<div id="camAide"><div class="boite"><div style="font-size:54px">📷</div><div id="camTexte"></div><button id="camReessayer">🔄 Réessayer</button><button id="camSans" class="second">▶ Continuer</button><div id="camCode"></div></div></div>
 <div id="hud"><button id="maison" aria-label="Accueil">🏠</button><div id="barre"></div><div id="bonusCompte"></div></div>
 <div id="aide"><span class="pas">👣</span><span class="pas">👣</span><span class="pas">👣</span></div>
 <div id="glisse">👆</div>
@@ -666,10 +673,11 @@ const Jeu = {
   demarrer() {
     this.etat = "marche"; this.tEtat = 0; this.pasEtat = 0; this.marcheEtat = 0;
     // le premier sapin apparaît vite, devant l'enfant
-    setTimeout(() => { if (this.etat === "marche") this.nouvelleCible(true); }, 2500);
+    setTimeout(() => { if (this.etat === "marche" && !Bonus.actuel) this.nouvelleCible(true); }, 2500);
     majBarre();
   },
   nouvelleCible(devant = false) {
+    Bonus.actuel = null; placerBonus(null);
     const cap = Vue.cap();
     const ecart = devant || Math.random() < 0.25 ? hasard(-20, 20) : (Math.random() < 0.5 ? -1 : 1) * hasard(45, 150);
     const yaw = cap + ecart * RAD, elev = hasard(-22, -5) * RAD;
@@ -695,8 +703,9 @@ const Jeu = {
     Bonus.maj(dt, capteur, bouge);
     if (this.etat === "marche") {
       // un nouveau sapin après quelques pas (ou si la détection ne marche pas, après un moment)
-      const assez = capteur ? (this.pasEtat >= 8 || this.marcheEtat > 6 || this.tEtat > 35) : this.tEtat > 4;
-      if (assez && this.tEtat > 2) this.nouvelleCible();
+      // au moins 12 secondes entre deux sapins, et jamais pendant qu'une surprise est à l'écran
+      const assez = capteur ? (this.pasEtat >= 15 || this.marcheEtat > 9 || this.tEtat > 40) : this.tEtat > 12;
+      if (assez && this.tEtat > 12 && !Bonus.actuel) this.nouvelleCible();
     }
     if (this.etat === "chercher" && this.cible) {
       const c = this.cible, pr = projeter(c.dir);
@@ -811,7 +820,7 @@ function dessinerCanne(c, x, y, h, t) {
 const Bonus = {
   actuel: null, compteur: 0, prochain: 10,
   maj(dt, capteur, bouge) {
-    const actif = Jeu.etat === "marche" || Jeu.etat === "chercher";
+    const actif = Jeu.etat === "marche"; // surprises seulement entre deux sapins
     if (!actif) { this.actuel = null; return; }
     if (this.actuel) { this.actuel.age += dt; if (this.actuel.age > 7) { this.actuel = null; } return; }
     this.compteur += capteur ? (bouge ? dt : 0) : dt * 0.6;
@@ -1499,31 +1508,80 @@ $("btnDeco").onclick = () => {
 };
 
 /* ---------- caméra ---------- */
-let flux = null;
-async function ouvrirCamera() {
-  if (flux) return true;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
-  try {
-    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
-    const v = $("video"); v.srcObject = flux; await v.play().catch(() => {});
-    return true;
-  } catch (e) { return false; }
+let flux = null, camErreur = null;
+// une caméra n'est utilisable que si sa piste est encore « live » (iPhone l'arrête quand on change de caméra ou d'application)
+function camEnDirect(f) { return !!f && f.getTracks().some(t => t.readyState === "live"); }
+// demande la caméra ; si les réglages demandés ne passent pas, on réessaie avec la caméra la plus simple
+async function demanderCamera(video) {
+  try { return await navigator.mediaDevices.getUserMedia({ video, audio: false }); }
+  catch (e) {
+    if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) throw e;
+    return await navigator.mediaDevices.getUserMedia({ video: video.facingMode ? { facingMode: video.facingMode } : true, audio: false });
+  }
 }
+function fermerCamera() { if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; } $("video").srcObject = null; }
+async function ouvrirCamera() {
+  const v = $("video");
+  if (camEnDirect(flux)) { if (v.paused) v.play().catch(() => {}); return true; }
+  fermerCamera(); camErreur = null;
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camErreur = { name: "PasDeCamera" }; return false; }
+  try {
+    flux = await demanderCamera({ facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } });
+    v.srcObject = flux; await v.play().catch(() => {});
+    return true;
+  } catch (e) { camErreur = e || { name: "Inconnu" }; flux = null; return false; }
+}
+// message clair pour l'adulte quand la caméra ne s'ouvre pas
+function texteCamera(e) {
+  const n = e && e.name;
+  const reglages = "Sur l'iPhone, ouvre <b>Réglages</b>, puis <b>Safari</b>, puis <b>Appareil photo</b>, et choisis <b>Demander</b> ou <b>Autoriser</b>.<br><br>Ou dans Safari : touche l'icône à gauche de l'adresse (<b>aA</b>), puis <b>Réglages du site web</b>, puis <b>Appareil photo : Autoriser</b>.<br><br>Ensuite touche <b>Réessayer</b>.";
+  if (n === "PasDeCamera") return "Ce navigateur ne laisse pas le jeu utiliser la caméra.<br><br>Ouvre le lien dans <b>Safari</b>, puis touche <b>Réessayer</b>.";
+  if (n === "NotAllowedError" || n === "SecurityError") return "<b>La caméra a été refusée.</b><br><br>" + reglages;
+  if (n === "NotReadableError" || n === "AbortError") return "<b>La caméra est occupée</b> par une autre application (appel, FaceTime, appareil photo…). Ferme-la, puis touche <b>Réessayer</b>.";
+  if (n === "NotFoundError" || n === "OverconstrainedError") return "<b>Je ne trouve pas de caméra</b> sur cet appareil.";
+  return "<b>La caméra ne s'ouvre pas.</b><br><br>" + reglages;
+}
+function montrerAideCamera(e, mode) {
+  $("camTexte").innerHTML = texteCamera(e);
+  $("camCode").textContent = "code : " + ((e && (e.name || e.message)) || "?");
+  $("camSans").textContent = mode === "corps" ? "🏠 Accueil" : "▶ Jouer sans caméra";
+  $("camAide").dataset.mode = mode; $("camAide").classList.add("visible");
+}
+function cacherAideCamera() { $("camAide").classList.remove("visible"); }
+const enChasse = () => ["marche", "chercher", "defi"].includes(Jeu.etat);
+async function demarrerCameraChasse() {
+  const ok = await ouvrirCamera();
+  if (ok) cacherAideCamera(); else if (enChasse()) montrerAideCamera(camErreur, "chasse");
+}
+$("camReessayer").onclick = () => {
+  cacherAideCamera();
+  if ($("camAide").dataset.mode === "corps") { Corps.arreter(); ouvrirCorps(); } else demarrerCameraChasse();
+};
+$("camSans").onclick = () => { cacherAideCamera(); if ($("camAide").dataset.mode === "corps") $("retour").onclick(); };
+// au retour dans Safari, l'iPhone a souvent coupé la caméra : on la rouvre
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (Jeu.etat === "marche" || Jeu.etat === "chercher") demarrerCameraChasse();
+  else if (Jeu.etat === "corps" && Corps.actif && !camEnDirect(Corps.flux)) { Corps.flux = null; Corps.camera(); }
+});
 
 /* ---------- démarrage (un appui est obligatoire sur iPhone) ---------- */
 $("jouer").onclick = () => {
   Son.debloquer(); Voix.chargerNom();
   Voix.dire(THEME.voix.accueil); // parler pendant l'appui débloque la voix sur iPhone
   // demander les capteurs PENDANT l'appui (obligatoire sur iPhone)
-  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {}
-  try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") DeviceMotionEvent.requestPermission().catch(() => {}); } catch (e) {}
-  ouvrirCamera();
+  const demandes = [];
+  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") demandes.push(DeviceOrientationEvent.requestPermission().catch(() => {})); } catch (e) {}
+  try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") demandes.push(DeviceMotionEvent.requestPermission().catch(() => {})); } catch (e) {}
+  // la caméra est demandée APRÈS la réponse aux capteurs : sur iPhone, deux fenêtres de permission en même temps font échouer la caméra
+  Promise.all(demandes).then(() => demarrerCameraChasse());
   cacher("accueil"); $("hud").classList.add("visible");
   Jeu.demarrer(); majBonus();
   // si aucun capteur ne répond (ordinateur), on regarde autour en glissant le doigt
   setTimeout(() => { if (Jeu.etat === "accueil") return; if (Vue.mode !== "capteur") { Vue.mode = "glisser"; Vue.majGlisser(); $("glisse").style.display = "block"; setTimeout(() => $("glisse").style.display = "none", 3500); } }, 1500);
 };
 $("maison").onclick = () => {
+  fermerCamera(); cacherAideCamera();
   Voix.stop(); Ecoute.arreter(); Musique.arreter(); genDefi++; genFete++; Jeu.etat = "accueil"; Jeu.cible = null; Bonus.actuel = null; placerBonus(null); placerBouton(null);
   ["defi", "bravo", "cadeau", "fete", "deco"].forEach(cacher); $("hud").classList.remove("visible"); $("aide").classList.remove("visible"); piedsEtat = "";
   majAccueil(); montrer("accueil");
@@ -1532,6 +1590,7 @@ $("maison").onclick = () => {
 /* ---------- toucher dans la scène ---------- */
 let glisseDepart = null;
 cv.addEventListener("pointerdown", e => {
+  if (camEnDirect(flux) && $("video").paused) $("video").play().catch(() => {});
   glisseDepart = { x: e.clientX, y: e.clientY, yaw: Vue.yaw, pitch: Vue.pitch, bouge: false };
   if (Vue.mode === "capteur") Jeu.toucher(e.clientX, e.clientY);
 });
@@ -1583,11 +1642,13 @@ const Corps = {
     } catch (e) { console.warn(e); return false; }
   },
   async camera() {
-    if (this.flux) return true;
+    if (camEnDirect(this.flux)) return true;
+    this.flux = null; this.erreur = null;
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { this.erreur = { name: "PasDeCamera" }; return false; }
     try {
-      this.flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      this.flux = await demanderCamera({ facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } });
       const v = $("videoAvant"); v.srcObject = this.flux; await v.play().catch(() => {}); return true;
-    } catch (e) { return false; }
+    } catch (e) { this.erreur = e || { name: "Inconnu" }; return false; }
   },
   arreter() { this.actif = false; this.gen++; if (this.flux) { this.flux.getTracks().forEach(t => t.stop()); this.flux = null; } $("videoAvant").srcObject = null; },
   analyser() {
@@ -1632,10 +1693,12 @@ function dessinerSquelette(c, p, W, H, ok) {
 }
 async function ouvrirCorps() {
   Jeu.etat = "corps"; montrer("corps"); cacher("accueil");
+  fermerCamera(); // une seule caméra à la fois sur iPhone
   const g = ++Corps.gen; $("corpsPose").innerHTML = ""; $("corpsMsg").textContent = "⏳"; $("corpsJauge").style.setProperty("--p", 0);
   Voix.dire("Pose le téléphone debout, devant toi, et recule pour que je voie tout ton corps !");
   const [okCam, okMod] = await Promise.all([Corps.camera(), Corps.charger()]);
   if (g !== Corps.gen) return;
+  if (!okCam) montrerAideCamera(Corps.erreur, "corps");
   if (!okCam || !okMod) { $("corpsMsg").innerHTML = '😕<div style="font-size:22px">' + (okMod ? "🧠✔" : "🧠✘") + " " + (okCam ? "📷✔" : "📷✘") + "</div>"; Voix.dire(!okCam ? "Je n'arrive pas à ouvrir la caméra." : "Je n'arrive pas à préparer la caméra. Il faut internet la première fois."); return; }
   Corps.actif = true; boucleCorps(g); serieCorps(g);
 }

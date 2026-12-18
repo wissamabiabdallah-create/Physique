@@ -21,6 +21,7 @@
   #camAide button.second{background:#757575}
   #camCode{font-size:13px; color:#888; margin-top:8px}
   #btnCorps{display:none !important}
+  #diag{position:fixed; z-index:65; left:6px; right:6px; bottom:max(4px,env(safe-area-inset-bottom)); font:10px/1.3 ui-monospace,Menlo,monospace; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000; pointer-events:none; display:none; white-space:pre-wrap}
   #scene{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:block}
   .ecran{position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
   .ecran.visible{display:flex}
@@ -237,6 +238,7 @@
 <canvas id="scene"></canvas>
 
 <button id="retour" aria-label="Accueil">🏠</button>
+<div id="diag"></div>
 <div id="camAide"><div class="boite"><div style="font-size:54px">📷</div><div id="camTexte"></div><button id="camReessayer">🔄 Réessayer</button><button id="camSans" class="second">▶ Continuer</button><div id="camCode"></div></div></div>
 <div id="hud"><button id="maison" aria-label="Accueil">🏠</button><div id="barre"></div><div id="bonusCompte"></div></div>
 <div id="aide"><span class="pas">👣</span><span class="pas">👣</span><span class="pas">👣</span></div>
@@ -424,6 +426,7 @@ const Voix = {
       u.lang = lang === "fr" ? "fr-FR" : "en-US";
       const v = lang === "fr" ? this.fr : this.en; if (v) u.voice = v;
       u.rate = opts.vitesse || (lang === "fr" ? 0.95 : 0.85); u.pitch = opts.hauteur || 1.15;
+      u.onstart = () => { if (typeof diag === "function" && flux) diag("voix"); };
       u.onend = () => { clearTimeout(secours); res(); };
       u.onerror = () => { clearTimeout(secours); res(); };
       speechSynthesis.speak(u);
@@ -534,7 +537,9 @@ const Marche = {
   dernierPas: -1e9, rot: 0, capteurs: false,
   camOk: false, camScore: 0, camDiff: 0, prec: null, tEch: 0,
   petit: (() => { const c = document.createElement("canvas"); c.width = 32; c.height = 24; return c; })(),
+  avecCamera: false, // lire l'image de la caméra dans une toile peut figer la caméra sur iPhone : les pas suffisent
   echantillonner(now) {
+    if (!this.avecCamera) return;
     if (now - this.tEch < 120) return; this.tEch = now;
     const v = $("video"); if (!v.videoWidth || v.readyState < 2) return;
     try {
@@ -1516,6 +1521,15 @@ async function demanderCamera(video) {
   }
 }
 function fermerCamera() { if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; } $("video").srcObject = null; }
+const journalCam = [];
+function diag(ev) { const t = (performance.now() / 1000).toFixed(1); journalCam.push(t + " " + ev); if (journalCam.length > 8) journalCam.shift(); }
+["pause", "play", "playing", "emptied", "suspend", "stalled", "waiting", "ended"].forEach(n => $("video").addEventListener(n, () => diag("vidéo " + n)));
+setInterval(() => {
+  const d = $("diag"), v = $("video"), montre = !$("accueil").classList.contains("visible");
+  d.style.display = montre ? "block" : "none"; if (!montre) return;
+  const tr = flux && flux.getVideoTracks()[0];
+  d.textContent = "📷 " + (tr ? tr.readyState + (tr.muted ? " muet" : "") : "aucune") + " · vidéo " + (v.paused ? "pause" : "lecture") + " rs" + v.readyState + " " + v.videoWidth + "x" + v.videoHeight + " t" + v.currentTime.toFixed(1) + " · " + Jeu.etat + "\n" + journalCam.slice(-4).join(" | ");
+}, 500);
 // une seule demande de caméra à la fois : deux demandes en même temps se coupent l'une l'autre sur iPhone
 let camEnCours = null;
 function ouvrirCamera() {
@@ -1529,10 +1543,11 @@ async function ouvrirCameraVraiment() {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camErreur = { name: "PasDeCamera" }; return false; }
   try {
     flux = await demanderCamera({ facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } });
-    v.srcObject = flux; await v.play().catch(() => {});
+    diag("caméra ouverte");
+    v.srcObject = flux; await v.play().catch(e => diag("play refusé " + (e && e.name)));
     surveillerCamera(flux);
     return true;
-  } catch (e) { camErreur = e || { name: "Inconnu" }; flux = null; return false; }
+  } catch (e) { camErreur = e || { name: "Inconnu" }; flux = null; diag("erreur " + (e && e.name)); return false; }
 }
 // si l'iPhone coupe ou fige la caméra pendant le jeu, on la relance toute seule
 let relances = [];
@@ -1540,14 +1555,15 @@ function relancerCamera(raison) {
   if (!enChasse() || Jeu.etat === "corps" || Ecoute.rec) return;
   const t = Date.now(); relances = relances.filter(x => t - x < 60000);
   if (relances.length >= 6) { montrerAideCamera({ name: "Coupée (" + raison + ")" }, "chasse"); return; }
-  relances.push(t);
+  relances.push(t); diag("relance " + raison);
   if (flux) { flux.getTracks().forEach(tr => { tr.onended = tr.onmute = tr.onunmute = null; tr.stop(); }); flux = null; }
   demarrerCameraChasse();
 }
 function surveillerCamera(f) {
   f.getVideoTracks().forEach(tr => {
-    tr.onended = () => { if (f === flux) relancerCamera("ended"); };
-    tr.onmute = () => setTimeout(() => { if (f === flux && tr.muted) relancerCamera("mute"); }, 1500);
+    tr.onended = () => { diag("piste ended"); if (f === flux) relancerCamera("ended"); };
+    tr.onunmute = () => diag("piste unmute");
+    tr.onmute = () => (diag("piste mute"), setTimeout(() => { if (f === flux && tr.muted) relancerCamera("mute"); }, 1500));
   });
 }
 // garde-fou : toutes les 2 secondes, on vérifie que l'image avance encore

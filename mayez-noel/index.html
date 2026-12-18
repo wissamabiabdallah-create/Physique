@@ -89,7 +89,8 @@
   .jouet.tenu{transform:scale(1.25); filter:drop-shadow(0 10px 8px rgba(0,0,0,.5))}
   .jouet.range{transition:all .35s; opacity:0; transform:scale(.3)}
   #boite{position:absolute; left:50%; bottom:6%; transform:translateX(-50%); width:min(56vw,260px); height:min(40vw,190px)}
-  #boite.content{animation:bon .5s}
+  #boite.content{animation:boiteBon .5s}
+  @keyframes boiteBon{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.15)}}
   .grosAction{font-size:min(46vw,220px); line-height:1; animation:respire 1.4s ease-in-out infinite}
   .fini{width:min(40vw,180px); height:min(40vw,180px); border-radius:50%; background:radial-gradient(circle at 40% 35%,#81c784,#2e7d32 65%,#1b5e20); box-shadow:0 10px 0 #0f3d12; font-size:min(22vw,100px); color:#fff}
   .fini.appel{animation:respire 1s ease-in-out infinite}
@@ -504,7 +505,7 @@ const Jeu = {
       const c = this.cible, pr = projeter(c.dir);
       c.pr = pr;
       const visible = pr.ok && pr.sx > -40 && pr.sx < W + 40 && pr.sy > 0 && pr.sy < H + 120;
-      c.centre = pr.ok && Math.abs(pr.x / pr.z) < 0.5 && Math.abs(pr.y / pr.z) < 0.7;
+      c.centre = pr.ok && Math.abs(pr.x / pr.z) < 0.35 && Math.abs(pr.y / pr.z) < 0.6;
       if (visible && !c.vu) { c.vu = true; this.dernierIndice = this.t; if (this.t - c.nee > 1.2) Voix.dire(unDe(THEME.voix.vu)); }
       if (c.centre) this.rapprocher(dt * (Vue.mode === "capteur" ? 0.03 : 0.08));
       if (!visible && this.t - this.dernierIndice > 8) { this.dernierIndice = this.t; Voix.dire(unDe(THEME.voix.tourne)); }
@@ -533,7 +534,7 @@ const Jeu = {
       let vx = pr.x, vy = -pr.y;
       if (!pr.ok && Math.hypot(vx, vy) < 0.15) { vx = 1; vy = 0; }
       const l = Math.hypot(vx, vy) || 1; vx /= l; vy /= l;
-      const mx = W / 2 - 60, my = H / 2 - 110;
+      const mx = W / 2 - 92, my = H / 2 - 150;
       const k = Math.min(mx / Math.abs(vx || 1e-6), my / Math.abs(vy || 1e-6));
       const ax = W / 2 + vx * k, ay = H / 2 + vy * k + 20;
       const puls = 1 + 0.12 * Math.sin(this.t * 6);

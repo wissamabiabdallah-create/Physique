@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b3d2e">
+<title>Mayez à Noël</title>
+<style>
+  :root{
+    --fond1:#0b3d2e; --fond2:#08241b; --accent:#ffd54a; --rouge:#e53935; --vert:#2e7d32; --blanc:#fffdf6;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+  html,body{margin:0; height:100%; overflow:hidden; background:radial-gradient(circle at 50% 30%, #6d4c41 0%, #3e2723 55%, #1b0f0b 100%); font-family:"Chalkboard SE","Comic Sans MS","Trebuchet MS",system-ui,sans-serif; color:var(--blanc); touch-action:none; overscroll-behavior:none}
+  #video{position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; background:transparent}
+  #scene{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:block}
+  .ecran{position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+  .ecran.visible{display:flex}
+  button{font-family:inherit; border:none; cursor:pointer; color:inherit}
+
+  /* ---------- accueil ---------- */
+  #accueil{background:radial-gradient(circle at 50% 35%, #1f6b4f 0%, var(--fond1) 45%, var(--fond2) 100%); gap:18px; overflow:hidden}
+  #accueil h1{margin:0; font-size:clamp(34px,10vw,64px); text-align:center; color:var(--accent); text-shadow:0 4px 0 #8a5a00, 0 8px 18px rgba(0,0,0,.45); line-height:1.05}
+  #accueil h1 span{display:block; color:#fff; font-size:.6em; text-shadow:0 3px 0 #b71c1c, 0 6px 14px rgba(0,0,0,.4)}
+  #jouer{width:min(62vw,280px); height:min(62vw,280px); border-radius:50%; background:radial-gradient(circle at 40% 35%, #ff6b6b, var(--rouge) 60%, #8e1010); box-shadow:0 12px 0 #6d0b0b, 0 20px 40px rgba(0,0,0,.5), inset 0 -10px 20px rgba(0,0,0,.25); display:flex; align-items:center; justify-content:center; font-size:min(30vw,130px); animation:respire 1.8s ease-in-out infinite; position:relative}
+  #jouer:active{transform:translateY(8px); box-shadow:0 4px 0 #6d0b0b, 0 10px 20px rgba(0,0,0,.5)}
+  #jouer .fleche{position:absolute; right:8%; bottom:8%; width:34%; height:34%; border-radius:50%; background:#fff; color:var(--rouge); font-size:.32em; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 0 #c9c1b0}
+  @keyframes respire{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  #collection{min-height:56px; font-size:40px; display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:92vw}
+  #collection .vide{opacity:.35}
+  #btnParents{position:absolute; right:14px; top:max(14px,env(safe-area-inset-top)); background:rgba(255,255,255,.12); padding:8px 12px; border-radius:14px; font-size:14px}
+  #neigeAccueil{position:absolute; inset:0; pointer-events:none}
+
+  /* ---------- parents ---------- */
+  #parents{background:rgba(5,20,14,.94); z-index:30; gap:14px; text-align:center; font-family:system-ui,sans-serif}
+  #parents h2{margin:0 0 4px; color:var(--accent)}
+  #parents p{max-width:440px; margin:0; font-size:15px; line-height:1.4; opacity:.9}
+  .rangee{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+  .choix{padding:12px 18px; border-radius:14px; background:rgba(255,255,255,.14); font-size:18px}
+  .choix.actif{background:var(--accent); color:#3b2a00; font-weight:bold}
+  #fermerParents{margin-top:10px; padding:14px 26px; border-radius:16px; background:var(--vert); font-size:18px}
+
+  /* ---------- jeu (HUD) ---------- */
+  #hud{position:fixed; z-index:5; left:0; right:0; top:0; padding:max(10px,env(safe-area-inset-top)) 10px 8px; display:none; align-items:center; gap:8px; pointer-events:none}
+  #hud.visible{display:flex}
+  #maison{pointer-events:auto; width:52px; height:52px; border-radius:16px; background:rgba(0,0,0,.35); font-size:28px; flex:none}
+  #barre{flex:1; display:flex; justify-content:center; align-items:center; gap:4px; background:rgba(0,0,0,.35); border-radius:20px; padding:6px 10px; font-size:30px; min-height:52px; flex-wrap:wrap}
+  #barre .slot{filter:grayscale(1) brightness(.6); opacity:.55; transition:transform .3s}
+  #barre .slot.plein{filter:none; opacity:1; animation:hop .5s}
+  #barre .cadeau{margin-left:4px}
+  @keyframes hop{0%{transform:scale(1)}40%{transform:scale(1.6) translateY(-6px)}100%{transform:scale(1)}}
+  #aide{position:fixed; z-index:5; left:50%; bottom:max(22px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:none; align-items:center; gap:10px; background:rgba(0,0,0,.45); border-radius:30px; padding:10px 18px; font-size:34px; pointer-events:none}
+  #aide.visible{display:flex}
+  #aide .pas{display:inline-block; animation:marche 1s ease-in-out infinite}
+  #aide .pas:nth-child(2){animation-delay:.25s}
+  #aide .pas:nth-child(3){animation-delay:.5s}
+  @keyframes marche{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  #glisse{position:fixed; z-index:5; left:50%; top:50%; transform:translate(-50%,-50%); font-size:64px; display:none; pointer-events:none; animation:glisse 1.6s ease-in-out infinite}
+  @keyframes glisse{0%,100%{transform:translate(-90%,-50%)}50%{transform:translate(-10%,-50%)}}
+
+  /* ---------- défis ---------- */
+  #defi{background:radial-gradient(circle at 50% 30%, #23805d 0%, #0e4a36 55%, #072a1e 100%); z-index:20; justify-content:flex-start}
+  #defiHaut{width:100%; display:flex; justify-content:space-between; align-items:center; min-height:64px}
+  #defiIcone{font-size:48px}
+  .rejouer{width:64px; height:64px; border-radius:50%; background:rgba(255,255,255,.18); font-size:32px}
+  #defiZone{flex:1; width:100%; position:relative; display:flex; align-items:center; justify-content:center}
+  .grille{display:grid; gap:12px; justify-content:center; align-content:center}
+  .etoile{width:min(17vw,84px); height:min(17vw,84px); border-radius:22px; background:rgba(255,255,255,.08); font-size:min(11vw,56px); display:flex; align-items:center; justify-content:center; position:relative; transition:transform .2s}
+  .etoile .gris{filter:grayscale(1); opacity:.35}
+  .etoile.allumee{background:rgba(255,213,74,.25); transform:scale(1.1)}
+  .etoile .num{position:absolute; bottom:-6px; right:-4px; background:var(--rouge); color:#fff; border-radius:50%; width:32px; height:32px; font-size:20px; display:flex; align-items:center; justify-content:center; font-weight:bold; box-shadow:0 2px 0 #7a0c0c}
+  .options{display:flex; gap:clamp(10px,4vw,26px); justify-content:center; align-items:center; flex-wrap:wrap; padding:10px}
+  .option{width:min(28vw,150px); height:min(28vw,150px); border-radius:28px; background:rgba(255,255,255,.12); display:flex; align-items:center; justify-content:center; font-size:min(18vw,96px); box-shadow:0 6px 0 rgba(0,0,0,.25)}
+  .option:active{transform:translateY(4px)}
+  .option svg{width:78%; height:78%}
+  .secoue{animation:secoue .45s}
+  @keyframes secoue{0%,100%{transform:translateX(0)}20%{transform:translateX(-14px)}40%{transform:translateX(14px)}60%{transform:translateX(-10px)}80%{transform:translateX(10px)}}
+  .bon{animation:bon .6s; background:rgba(102,187,106,.55)!important}
+  @keyframes bon{0%{transform:scale(1)}50%{transform:scale(1.25)}100%{transform:scale(1)}}
+  .colonne{display:flex; flex-direction:column; align-items:center; gap:22px; width:100%}
+  .biscuits{display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:92vw}
+  .biscuit{font-size:min(16vw,80px); position:relative; background:none; padding:0}
+  .biscuit .num{position:absolute; top:-4px; right:-6px; background:var(--accent); color:#3b2a00; border-radius:50%; width:34px; height:34px; font-size:20px; display:flex; align-items:center; justify-content:center; font-weight:bold}
+  .nombre{flex-direction:column; font-size:min(14vw,70px); font-weight:bold; color:#fff; gap:2px}
+  .nombre .points{font-size:min(4vw,18px); letter-spacing:2px; color:var(--accent)}
+  .jouet{position:absolute; font-size:min(18vw,88px); touch-action:none; transition:transform .15s; z-index:2; line-height:1}
+  .jouet.tenu{transform:scale(1.25); filter:drop-shadow(0 10px 8px rgba(0,0,0,.5))}
+  .jouet.range{transition:all .35s; opacity:0; transform:scale(.3)}
+  #boite{position:absolute; left:50%; bottom:6%; transform:translateX(-50%); width:min(56vw,260px); height:min(40vw,190px)}
+  #boite.content{animation:bon .5s}
+  .grosAction{font-size:min(46vw,220px); line-height:1; animation:respire 1.4s ease-in-out infinite}
+  .fini{width:min(40vw,180px); height:min(40vw,180px); border-radius:50%; background:radial-gradient(circle at 40% 35%,#81c784,#2e7d32 65%,#1b5e20); box-shadow:0 10px 0 #0f3d12; font-size:min(22vw,100px); color:#fff}
+  .fini.appel{animation:respire 1s ease-in-out infinite}
+
+  /* ---------- bravo & cadeau ---------- */
+  #bravo{z-index:25; background:rgba(0,0,0,.25); pointer-events:none}
+  #bravo .gros{font-size:min(50vw,240px); animation:bravo 1.4s ease-out}
+  @keyframes bravo{0%{transform:scale(.2) rotate(-30deg); opacity:0}30%{transform:scale(1.2) rotate(10deg); opacity:1}60%{transform:scale(1) rotate(0)}100%{transform:scale(1.05)}}
+  #cadeau{background:radial-gradient(circle at 50% 40%, #b71c1c 0%, #6d0b0b 60%, #2b0404 100%); z-index:22; gap:10px}
+  #boiteCadeau{width:min(76vw,340px); height:min(76vw,340px); position:relative; background:none; padding:0}
+  #boiteCadeau svg{width:100%; height:100%; overflow:visible}
+  #boiteCadeau.tremble{animation:tremble .5s}
+  @keyframes tremble{0%,100%{transform:rotate(0)}20%{transform:rotate(-9deg)}40%{transform:rotate(9deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(6deg)}}
+  #couvercle{transition:transform 1s cubic-bezier(.2,.9,.3,1.2), opacity 1s; transform-origin:150px 110px}
+  #couvercle.vole{transform:translate(120px,-260px) rotate(50deg); opacity:0}
+  #surprise{position:absolute; left:50%; top:55%; transform:translate(-50%,-50%) scale(0); font-size:min(42vw,190px); transition:transform 1s cubic-bezier(.2,1.4,.4,1) .3s; pointer-events:none}
+  #surprise.sort{transform:translate(-50%,-105%) scale(1)}
+  #continuer{display:none; width:110px; height:110px; border-radius:50%; background:radial-gradient(circle at 40% 35%,#81c784,#2e7d32 65%,#1b5e20); box-shadow:0 8px 0 #0f3d12; font-size:56px; color:#fff; animation:respire 1.2s infinite}
+  #confettis{position:fixed; inset:0; z-index:26; pointer-events:none}
+</style>
+</head>
+<body>
+<video id="video" playsinline muted autoplay></video>
+<canvas id="scene"></canvas>
+
+<div id="hud"><button id="maison" aria-label="Accueil">🏠</button><div id="barre"></div></div>
+<div id="aide"><span class="pas">👣</span><span class="pas">👣</span><span class="pas">👣</span></div>
+<div id="glisse">👆</div>
+
+<!-- Accueil -->
+<div id="accueil" class="ecran visible">
+  <canvas id="neigeAccueil"></canvas>
+  <button id="btnParents">Parents</button>
+  <h1 id="titre">Mayez<span>à Noël</span></h1>
+  <button id="jouer" aria-label="Jouer">🎄<span class="fleche">▶</span></button>
+  <div id="collection"></div>
+</div>
+
+<!-- Réglages pour les parents -->
+<div id="parents" class="ecran">
+  <h2>Pour les parents</h2>
+  <p>Tenez le téléphone avec Mayez. Des sapins apparaissent autour de lui ; il marche vers chaque sapin et le touche. Chaque sapin donne un petit défi, et un cadeau arrive après quelques sapins.</p>
+  <p>La caméra sert seulement à voir la maison : rien n'est enregistré ni envoyé.</p>
+  <p><b>Sapins avant chaque cadeau</b></p>
+  <div class="rangee" id="choixNombre"></div>
+  <div class="rangee"><button class="choix" id="toutEffacer">Effacer les cadeaux gagnés</button></div>
+  <button id="fermerParents">OK</button>
+</div>
+
+<!-- Défi -->
+<div id="defi" class="ecran">
+  <div id="defiHaut"><span id="defiIcone">🎄</span><button class="rejouer" id="rejouer" aria-label="Réécouter">🔊</button></div>
+  <div id="defiZone"></div>
+</div>
+
+<!-- Bravo -->
+<div id="bravo" class="ecran"><div class="gros">⭐</div></div>
+
+<!-- Cadeau -->
+<div id="cadeau" class="ecran">
+  <button id="boiteCadeau" aria-label="Cadeau">
+    <svg viewBox="0 0 300 300">
+      <ellipse cx="150" cy="282" rx="120" ry="14" fill="rgba(0,0,0,.3)"/>
+      <rect x="45" y="130" width="210" height="150" rx="10" fill="#1e88e5"/>
+      <rect x="45" y="130" width="210" height="150" rx="10" fill="url(#rayures)" opacity=".25"/>
+      <rect x="132" y="130" width="36" height="150" fill="#ffd54a"/>
+      <g id="couvercle">
+        <rect x="30" y="98" width="240" height="44" rx="10" fill="#42a5f5"/>
+        <rect x="132" y="98" width="36" height="44" fill="#ffe082"/>
+        <path d="M150 98 C 110 40, 60 70, 100 98 Z" fill="#ffd54a" stroke="#c79a00" stroke-width="4"/>
+        <path d="M150 98 C 190 40, 240 70, 200 98 Z" fill="#ffd54a" stroke="#c79a00" stroke-width="4"/>
+        <circle cx="150" cy="96" r="14" fill="#ffca28" stroke="#c79a00" stroke-width="4"/>
+      </g>
+      <defs><pattern id="rayures" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="24" fill="#fff"/></pattern></defs>
+    </svg>
+    <div id="surprise">🧸</div>
+  </button>
+  <button id="continuer" aria-label="Continuer">▶</button>
+</div>
+<canvas id="confettis"></canvas>
+
+<script>
+"use strict";
+/* =====================================================================
+   THÈME — tout ce qui change d'un jeu à l'autre (Noël, Pâques…) est ici.
+   Pour un nouveau thème : copier cet objet, changer les textes, l'emoji,
+   le dessin de la cible et les surprises.
+   ===================================================================== */
+const THEMES = {
+  noel: {
+    titre: "Mayez", sousTitre: "à Noël",
+    prenom: "Mayez", prenomVoix: "Mayèze",
+    emojiCible: "🎄", emojiCadeau: "🎁",
+    couleurDefi: "#23805d",
+    dessinerCible: (ctx, x, y, h, t, brille) => dessinerSapin(ctx, x, y, h, t, brille),
+    voix: {
+      accueil: "Bonjour {p} ! Les sapins de Noël se cachent dans la maison. On va les chercher ?",
+      apparait: ["Oh ! Un sapin est apparu ! Cherche-le !", "Un nouveau sapin ! Où est-il ?", "Regarde bien autour de toi, un sapin est caché !"],
+      tourne: ["Tourne-toi, le sapin est par là !", "Suis la flèche jaune !", "Le sapin est de ce côté !"],
+      vu: ["Je le vois ! Marche vers le sapin !", "Le voilà ! Approche-toi !"],
+      approche: ["Encore plus près !", "Approche-toi encore !", "Avance, avance !"],
+      touche: ["Touche le sapin !", "Vas-y, touche le sapin !"],
+      trouve: ["Bravo ! Tu as trouvé un sapin !", "Super ! Un sapin de plus !", "Génial {p} ! Tu l'as trouvé !"],
+      marche: ["Marche dans la maison pour trouver le prochain sapin !", "Allez, on marche ! Un autre sapin va apparaître !"],
+      bravo: ["Bravo {p} !", "Super !", "Tu es très fort !", "Génial !"],
+      cadeau: "Tu as trouvé tous les sapins ! Voici un cadeau pour toi, {p} ! Touche-le trois fois pour l'ouvrir !",
+      ouvert: "Waouh ! C'est {s} !",
+      continuer: "On cherche encore des sapins ?"
+    },
+    surprises: [
+      { e: "🧸", n: "un ours en peluche" }, { e: "🚂", n: "un petit train" }, { e: "🦄", n: "une licorne" },
+      { e: "🚀", n: "une fusée" }, { e: "🐶", n: "un petit chien" }, { e: "🎈", n: "un ballon" },
+      { e: "🦖", n: "un dinosaure" }, { e: "🚒", n: "un camion de pompiers" }, { e: "⚽", n: "un ballon de foot" },
+      { e: "🐱", n: "un petit chat" }, { e: "🛴", n: "une trottinette" }, { e: "🍭", n: "une sucette" }
+    ],
+    // mots de Noël en anglais pour le défi « mots »
+    mots: [
+      { e: "⛄", fr: "le bonhomme de neige", en: "Snowman" }, { e: "⭐", fr: "l'étoile", en: "Star" },
+      { e: "🔔", fr: "la cloche", en: "Bell" }, { e: "🦌", fr: "le renne", en: "Reindeer" },
+      { e: "🎅", fr: "le Père Noël", en: "Santa" }, { e: "🎁", fr: "le cadeau", en: "Present" },
+      { e: "🕯️", fr: "la bougie", en: "Candle" }, { e: "🍪", fr: "le biscuit", en: "Cookie" }
+    ],
+    jouets: ["🧸", "🚗", "⚽", "🦆", "🧱", "🪀"],
+    actions: [
+      { e: "🦌", t: "Saute trois fois comme un renne !" }, { e: "👃", t: "Touche ton nez !" },
+      { e: "👏", t: "Tape cinq fois dans tes mains !" }, { e: "💫", t: "Tourne sur toi-même !" },
+      { e: "🤗", t: "Fais un gros câlin à quelqu'un !" }, { e: "🦩", t: "Tiens-toi sur un pied, comme un flamant rose !" },
+      { e: "🎅", t: "Fais le rire du Père Noël : ho ho ho !" }, { e: "🐧", t: "Marche comme un pingouin !" }
+    ],
+    objetCompte: "🍪", nomObjetCompte: "biscuits"
+  }
+};
+const THEME = THEMES.noel;
+
+/* ---------- petits outils ---------- */
+const $ = id => document.getElementById(id);
+const hasard = (a, b) => a + Math.random() * (b - a);
+const unDe = arr => arr[Math.floor(Math.random() * arr.length)];
+const melanger = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const remplir = s => s.replace(/\{p\}/g, THEME.prenomVoix);
+const RAD = Math.PI / 180;
+const ANGLAIS = ["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"];
+
+/* ---------- sauvegarde ---------- */
+const Sauve = {
+  cle: "mayez-" + "noel",
+  data: { trouves: 0, cadeaux: [], parCadeau: 5 },
+  lire() { try { Object.assign(this.data, JSON.parse(localStorage.getItem(this.cle) || "{}")); } catch (e) {} },
+  ecrire() { try { localStorage.setItem(this.cle, JSON.stringify(this.data)); } catch (e) {} }
+};
+Sauve.lire();
+
+/* ---------- voix (synthèse vocale du téléphone) ---------- */
+const Voix = {
+  ok: "speechSynthesis" in window, fr: null, en: null,
+  init() {
+    if (!this.ok) return;
+    const choisir = () => {
+      const vs = speechSynthesis.getVoices();
+      const meilleure = (lang, region, noms) => {
+        const c = vs.filter(v => (v.lang || "").toLowerCase().replace("_", "-").startsWith(lang));
+        return c.find(v => noms.some(n => v.name.includes(n))) || c.find(v => v.lang.replace("_", "-") === region) || c[0] || null;
+      };
+      this.fr = meilleure("fr", "fr-FR", ["Amélie", "Audrey", "Thomas", "Marie", "Google français"]);
+      this.en = meilleure("en", "en-US", ["Samantha", "Karen", "Google US English", "Daniel"]);
+    };
+    choisir(); speechSynthesis.onvoiceschanged = choisir;
+  },
+  // dit une phrase ; la promesse se résout à la fin (ou après un délai de secours)
+  dire(texte, lang = "fr", opts = {}) {
+    texte = remplir(texte);
+    return new Promise(res => {
+      const secours = setTimeout(res, 1200 + texte.length * 85);
+      if (!this.ok) { return; }
+      if (opts.couper !== false) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(texte);
+      u.lang = lang === "fr" ? "fr-FR" : "en-US";
+      const v = lang === "fr" ? this.fr : this.en; if (v) u.voice = v;
+      u.rate = opts.vitesse || (lang === "fr" ? 0.95 : 0.85); u.pitch = opts.hauteur || 1.15;
+      u.onend = () => { clearTimeout(secours); res(); };
+      u.onerror = () => { clearTimeout(secours); res(); };
+      speechSynthesis.speak(u);
+    });
+  },
+  stop() { if (this.ok) speechSynthesis.cancel(); }
+};
+Voix.init();
+
+/* ---------- sons (aucun fichier : générés par le téléphone) ---------- */
+const Son = {
+  ctx: null,
+  debloquer() {
+    try {
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain(); g.gain.value = 0.0001; o.connect(g).connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime + 0.02);
+    } catch (e) {}
+  },
+  note(f, debut, duree, type = "sine", vol = 0.18) {
+    if (!this.ctx) return; const t0 = this.ctx.currentTime + debut;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + duree);
+    o.connect(g).connect(this.ctx.destination); o.start(t0); o.stop(t0 + duree + 0.05);
+  },
+  cloche() { [1318, 1760, 2637].forEach((f, i) => this.note(f, i * 0.09, 0.9, "sine", 0.12)); },
+  magie() { [784, 988, 1175, 1568, 1976, 2349].forEach((f, i) => this.note(f, i * 0.07, 0.5, "triangle", 0.12)); },
+  pop() { this.note(660, 0, 0.12, "square", 0.06); this.note(990, 0.05, 0.15, "sine", 0.1); },
+  erreur() { this.note(220, 0, 0.25, "sawtooth", 0.05); this.note(180, 0.12, 0.3, "sawtooth", 0.05); },
+  monte(n) { this.note(392 * Math.pow(2, n / 12), 0, 0.35, "triangle", 0.14); },
+  tada() { [523, 659, 784, 1047].forEach((f, i) => this.note(f, i * 0.12, 0.6, "triangle", 0.14)); this.note(1047, 0.5, 1.2, "sine", 0.12); }
+};
+
+/* =====================================================================
+   CAPTEURS : orientation du téléphone (pour accrocher les sapins à une
+   direction de la pièce) et mouvement (pour compter les pas).
+   ===================================================================== */
+const Vue = {
+  mode: "aucun",          // "capteur" (téléphone) ou "glisser" (ordinateur / capteurs refusés)
+  R: [1, 0, 0], U: [0, 0, 1], F: [0, 1, 0], // droite, haut, devant (repère du monde : x est, y nord, z haut)
+  yaw: 0, pitch: -0.2,    // utilisés en mode glisser
+  derniereOrientation: 0,
+  pas: 0, pasEvt: [],
+  // --- orientation ---
+  surOrientation(e) {
+    if (e.alpha == null || e.beta == null) return;
+    this.derniereOrientation = performance.now();
+    if (this.mode !== "capteur") { this.mode = "capteur"; $("glisse").style.display = "none"; }
+    const a = e.alpha * RAD, b = e.beta * RAD, g = e.gamma * RAD;
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+    // axes du téléphone exprimés dans le repère du monde (matrice Rz(α)·Rx(β)·Ry(γ))
+    const X = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg];
+    const Y = [-sa * cb, ca * cb, sb];
+    const Z = [ca * sg + sa * sb * cg, sa * sg - ca * sb * cg, cb * cg];
+    const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * RAD;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const R = [c * X[0] - s * Y[0], c * X[1] - s * Y[1], c * X[2] - s * Y[2]];
+    const U = [s * X[0] + c * Y[0], s * X[1] + c * Y[1], s * X[2] + c * Y[2]];
+    const F = [-Z[0], -Z[1], -Z[2]];
+    // lissage léger pour que les sapins ne tremblent pas
+    const k = 0.45;
+    this.R = norm(mix(this.R, R, k)); this.U = norm(mix(this.U, U, k)); this.F = norm(mix(this.F, F, k));
+  },
+  // --- mode glisser (ordinateur, ou capteurs refusés) ---
+  majGlisser() {
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    this.F = [cp * sy, cp * cy, sp];
+    this.R = [cy, -sy, 0];
+    this.U = [-sp * sy, -sp * cy, cp];
+  },
+  cap() { return Math.atan2(this.F[0], this.F[1]); },
+  // --- pas : pics d'accélération ---
+  filtre: 9.8, dernierPic: 0, monte: false, maxLocal: 0,
+  surMouvement(e) {
+    const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+    const m = Math.hypot(a.x, a.y, a.z);
+    this.filtre = this.filtre * 0.92 + m * 0.08;
+    const d = m - this.filtre, t = performance.now();
+    if (d > 1.6) { this.monte = true; this.maxLocal = Math.max(this.maxLocal, d); }
+    else if (this.monte && d < 0.4) {
+      this.monte = false;
+      if (t - this.dernierPic > 300 && this.maxLocal < 12) { this.pas++; this.dernierPic = t; Jeu.surPas(); }
+      this.maxLocal = 0;
+    }
+  }
+};
+function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+window.addEventListener("deviceorientation", e => Vue.surOrientation(e));
+window.addEventListener("devicemotion", e => Vue.surMouvement(e));
+
+/* ---------- toile ---------- */
+const cv = $("scene"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function redimensionner() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  W = innerWidth; H = innerHeight;
+  for (const c of [cv, $("confettis"), $("neigeAccueil")]) { c.width = W * DPR; c.height = H * DPR; c.style.width = W + "px"; c.style.height = H + "px"; }
+}
+addEventListener("resize", redimensionner); redimensionner();
+
+// projection d'une direction du monde sur l'écran
+function projeter(d) {
+  const z = dot(d, Vue.F), x = dot(d, Vue.R), y = dot(d, Vue.U);
+  const f = (H / 2) / Math.tan(32 * RAD); // champ vertical ≈ 64° (caméra arrière en portrait)
+  if (z <= 0.05) return { ok: false, x, y, z };
+  return { ok: true, sx: W / 2 + f * x / z, sy: H / 2 - f * y / z, x, y, z };
+}
+
+/* =====================================================================
+   DESSIN DU SAPIN
+   ===================================================================== */
+const BOULES = [[-.18, .30, "#e53935"], [.16, .42, "#ffd54a"], [-.05, .52, "#42a5f5"], [.24, .64, "#e53935"], [-.26, .66, "#ffd54a"], [.04, .74, "#ab47bc"], [-.12, .86, "#42a5f5"], [.2, .86, "#ffd54a"], [-.34, .9, "#e53935"]];
+function dessinerSapin(c, x, y, h, t, brille) {
+  const w = h * 0.78, bob = Math.sin(t * 2.6) * h * 0.015;
+  c.save(); c.translate(x, y + bob);
+  // ombre au sol
+  c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(0, 0, w * 0.5, h * 0.06, 0, 0, Math.PI * 2); c.fill();
+  // halo quand il est assez proche
+  if (brille) {
+    const r = h * (0.75 + Math.sin(t * 5) * 0.06);
+    const g = c.createRadialGradient(0, -h * 0.5, h * 0.1, 0, -h * 0.5, r);
+    g.addColorStop(0, "rgba(255,230,120,.55)"); g.addColorStop(1, "rgba(255,230,120,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(0, -h * 0.5, r, 0, Math.PI * 2); c.fill();
+  }
+  // tronc et pot
+  c.fillStyle = "#6d4c41"; c.fillRect(-w * 0.07, -h * 0.14, w * 0.14, h * 0.1);
+  c.fillStyle = "#c62828"; c.beginPath(); c.moveTo(-w * 0.17, -h * 0.06); c.lineTo(w * 0.17, -h * 0.06); c.lineTo(w * 0.13, 0); c.lineTo(-w * 0.13, 0); c.closePath(); c.fill();
+  c.fillStyle = "#ffd54a"; c.fillRect(-w * 0.18, -h * 0.075, w * 0.36, h * 0.025);
+  // trois étages de branches
+  const etages = [[0.12, 0.98, 0.98], [0.30, 0.74, 0.78], [0.10, 0.50, 0.55]];
+  etages.forEach(([, , larg], i) => {
+    const top = -h * 0.92 + h * (i === 0 ? 0.38 : i === 1 ? 0.18 : 0);
+    const bottom = i === 0 ? -h * 0.13 : i === 1 ? -h * 0.36 : -h * 0.58;
+    const l = w * larg / 2;
+    const gr = c.createLinearGradient(-l, 0, l, 0); gr.addColorStop(0, "#2e7d32"); gr.addColorStop(0.5, "#43a047"); gr.addColorStop(1, "#1b5e20");
+    c.fillStyle = gr;
+    c.beginPath(); c.moveTo(0, top);
+    c.quadraticCurveTo(l * 0.5, (top + bottom) / 2, l, bottom);
+    for (let k = 1; k <= 4; k++) { const xx = l - (2 * l) * k / 4; c.quadraticCurveTo(xx + l / 4, bottom + h * 0.035, xx, bottom); }
+    c.quadraticCurveTo(-l * 0.5, (top + bottom) / 2, 0, top); c.closePath(); c.fill();
+    c.strokeStyle = "rgba(255,255,255,.18)"; c.lineWidth = Math.max(1, h * 0.008); c.stroke();
+  });
+  // guirlande dorée
+  c.strokeStyle = "rgba(255,213,74,.85)"; c.lineWidth = Math.max(1.5, h * 0.012);
+  c.beginPath(); c.moveTo(-w * 0.28, -h * 0.5); c.quadraticCurveTo(0, -h * 0.4, w * 0.3, -h * 0.55); c.stroke();
+  c.beginPath(); c.moveTo(-w * 0.38, -h * 0.25); c.quadraticCurveTo(0, -h * 0.14, w * 0.4, -h * 0.3); c.stroke();
+  // boules
+  BOULES.forEach(([bx, by, col], i) => {
+    const rx = bx * w, ry = -h * (1 - by) + h * 0.02, r = h * 0.035;
+    c.fillStyle = col; c.beginPath(); c.arc(rx, ry, r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.arc(rx - r * 0.35, ry - r * 0.35, r * 0.3, 0, Math.PI * 2); c.fill();
+    // petites lumières qui clignotent
+    if ((Math.floor(t * 3) + i) % 3 === 0) { c.fillStyle = "rgba(255,255,200,.8)"; c.beginPath(); c.arc(rx + r * 1.6, ry + r, r * 0.35, 0, Math.PI * 2); c.fill(); }
+  });
+  // étoile
+  c.save(); c.translate(0, -h * 0.93); c.rotate(Math.sin(t * 2) * 0.15);
+  const R1 = h * 0.085, R2 = R1 * 0.45;
+  c.fillStyle = "#ffd54a"; c.shadowColor = "rgba(255,220,80,.9)"; c.shadowBlur = h * 0.08;
+  c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? R2 : R1, an = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(an) * r, Math.sin(an) * r); } c.closePath(); c.fill();
+  c.restore();
+  c.restore();
+}
+
+/* ---------- particules : neige, étincelles, confettis ---------- */
+const flocons = Array.from({ length: 50 }, () => ({ x: Math.random(), y: Math.random(), r: hasard(1.5, 4), v: hasard(0.03, 0.09), o: Math.random() * 6 }));
+function dessinerNeige(c, t, dt, densite = 1) {
+  c.fillStyle = "rgba(255,255,255,.85)";
+  const n = Math.floor(flocons.length * densite);
+  for (let i = 0; i < n; i++) {
+    const f = flocons[i]; f.y += f.v * dt; if (f.y > 1.05) { f.y = -0.05; f.x = Math.random(); }
+    const x = (f.x + Math.sin(t * 0.8 + f.o) * 0.02) * W, y = f.y * H;
+    c.beginPath(); c.arc(x, y, f.r, 0, Math.PI * 2); c.fill();
+  }
+}
+let eclats = [];
+function eclater(x, y, n = 40, couleurs = ["#ffd54a", "#ffffff", "#e53935", "#66bb6a"]) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = hasard(120, 520); eclats.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200, vie: 1, c: unDe(couleurs), r: hasard(3, 8), etoile: Math.random() < 0.4 }); }
+}
+function dessinerEclats(c, dt) {
+  eclats = eclats.filter(p => (p.vie -= dt * 0.8) > 0);
+  for (const p of eclats) {
+    p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    c.globalAlpha = Math.max(0, p.vie); c.fillStyle = p.c;
+    if (p.etoile) { c.font = (p.r * 4) + "px serif"; c.fillText("✦", p.x, p.y); } else { c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill(); }
+  }
+  c.globalAlpha = 1;
+}
+
+/* =====================================================================
+   LE JEU
+   ===================================================================== */
+const Jeu = {
+  etat: "accueil", cible: null, t: 0, tEtat: 0, pasEtat: 0,
+  dernierIndice: 0, dernierApproche: 0, aDitTouche: false, ordreDefis: [],
+  demarrer() {
+    this.etat = "marche"; this.tEtat = 0; this.pasEtat = 0;
+    // le premier sapin apparaît vite, devant l'enfant
+    setTimeout(() => { if (this.etat === "marche") this.nouvelleCible(true); }, 2500);
+    majBarre();
+  },
+  nouvelleCible(devant = false) {
+    const cap = Vue.cap();
+    const ecart = devant || Math.random() < 0.25 ? hasard(-20, 20) : (Math.random() < 0.5 ? -1 : 1) * hasard(45, 150);
+    const yaw = cap + ecart * RAD, elev = hasard(-22, -5) * RAD;
+    this.cible = { dir: [Math.cos(elev) * Math.sin(yaw), Math.cos(elev) * Math.cos(yaw), Math.sin(elev)], p: 0, vu: false, nee: this.t, saut: 0 };
+    this.etat = "chercher"; this.tEtat = 0; this.aDitTouche = false; this.dernierIndice = this.t;
+    $("aide").classList.remove("visible");
+    Son.cloche(); Voix.dire(unDe(THEME.voix.apparait));
+  },
+  surPas() {
+    this.pasEtat++;
+    if (this.etat === "chercher" && this.cible && this.cible.centre) this.rapprocher(0.09);
+  },
+  rapprocher(dp) {
+    const c = this.cible; if (!c) return;
+    const avant = c.p; c.p = Math.min(1, c.p + dp);
+    if (avant < 0.6 && c.p >= 0.6 && !this.aDitTouche) { this.aDitTouche = true; Son.cloche(); Voix.dire(unDe(THEME.voix.touche)); }
+  },
+  maj(dt) {
+    this.t += dt; this.tEtat += dt;
+    if (this.etat === "marche") {
+      const assez = Vue.mode === "capteur" ? (this.pasEtat >= 8 || this.tEtat > 14) : this.tEtat > 4;
+      if (assez && this.tEtat > 2) this.nouvelleCible();
+    }
+    if (this.etat === "chercher" && this.cible) {
+      const c = this.cible, pr = projeter(c.dir);
+      c.pr = pr;
+      const visible = pr.ok && pr.sx > -40 && pr.sx < W + 40 && pr.sy > 0 && pr.sy < H + 120;
+      c.centre = pr.ok && Math.abs(pr.x / pr.z) < 0.5 && Math.abs(pr.y / pr.z) < 0.7;
+      if (visible && !c.vu) { c.vu = true; this.dernierIndice = this.t; if (this.t - c.nee > 1.2) Voix.dire(unDe(THEME.voix.vu)); }
+      if (c.centre) this.rapprocher(dt * (Vue.mode === "capteur" ? 0.03 : 0.08));
+      if (!visible && this.t - this.dernierIndice > 8) { this.dernierIndice = this.t; Voix.dire(unDe(THEME.voix.tourne)); }
+      if (c.saut > 0) c.saut = Math.max(0, c.saut - dt * 3);
+    }
+  },
+  dessiner(c) {
+    if (this.etat !== "chercher" || !this.cible) return;
+    const cb = this.cible, pr = cb.pr; if (!pr) return;
+    const h = H * (0.12 + 0.30 * cb.p);
+    if (pr.ok && pr.sx > -h && pr.sx < W + h && pr.sy > -h && pr.sy < H + h * 1.2) {
+      const sautY = -Math.sin(cb.saut * Math.PI) * h * 0.25;
+      THEME.dessinerCible(c, pr.sx, pr.sy + sautY, h, this.t, cb.p >= 0.6);
+      cb.boite = { x: pr.sx - h * 0.45, y: pr.sy - h * 1.05, w: h * 0.9, h: h * 1.1 };
+      // étincelles autour
+      for (let i = 0; i < 6; i++) {
+        const a = this.t * 1.5 + i * 1.05, r = h * (0.55 + 0.1 * Math.sin(this.t * 3 + i));
+        c.globalAlpha = 0.5 + 0.5 * Math.sin(this.t * 6 + i * 2);
+        c.fillStyle = "#fff8c4"; c.font = (h * 0.09) + "px serif"; c.fillText("✦", pr.sx + Math.cos(a) * r, pr.sy - h * 0.5 + Math.sin(a) * r * 0.8);
+      }
+      c.globalAlpha = 1;
+    } else {
+      cb.boite = null;
+      // flèche au bord de l'écran
+      let vx = pr.x, vy = -pr.y;
+      if (!pr.ok && Math.hypot(vx, vy) < 0.15) { vx = 1; vy = 0; }
+      const l = Math.hypot(vx, vy) || 1; vx /= l; vy /= l;
+      const mx = W / 2 - 60, my = H / 2 - 110;
+      const k = Math.min(mx / Math.abs(vx || 1e-6), my / Math.abs(vy || 1e-6));
+      const ax = W / 2 + vx * k, ay = H / 2 + vy * k + 20;
+      const puls = 1 + 0.12 * Math.sin(this.t * 6);
+      c.save(); c.translate(ax, ay); c.scale(puls, puls);
+      c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.arc(0, 0, 46, 0, Math.PI * 2); c.fill();
+      c.font = "44px serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(THEME.emojiCible, 0, 2);
+      c.rotate(Math.atan2(vy, vx));
+      c.fillStyle = "#ffd54a"; c.strokeStyle = "#8a5a00"; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(78, 0); c.lineTo(50, -22); c.lineTo(50, 22); c.closePath(); c.fill(); c.stroke();
+      c.restore();
+    }
+  },
+  toucher(x, y) {
+    if (this.etat !== "chercher" || !this.cible || !this.cible.boite) return false;
+    const b = this.cible.boite, marge = 30;
+    if (x < b.x - marge || x > b.x + b.w + marge || y < b.y - marge || y > b.y + b.h + marge) return false;
+    const cb = this.cible;
+    if (cb.p >= 0.6) { this.trouve(); return true; }
+    cb.saut = 1; Son.pop(); this.rapprocher(0.2);
+    if (this.t - this.dernierApproche > 2.5 && cb.p < 0.6) { this.dernierApproche = this.t; Voix.dire(unDe(THEME.voix.approche)); }
+    return true;
+  },
+  trouve() {
+    const b = this.cible.boite; eclater(b.x + b.w / 2, b.y + b.h / 2, 60);
+    this.cible = null; this.etat = "defi";
+    Sauve.data.trouves++; Sauve.ecrire(); majBarre(true);
+    Son.magie();
+    Voix.dire(unDe(THEME.voix.trouve)).then(() => setTimeout(() => lancerDefi(), 300));
+  },
+  apresDefi() {
+    const n = Sauve.data.trouves;
+    if (n > 0 && n % Sauve.data.parCadeau === 0) { ouvrirCadeau(); return; }
+    this.allerMarcher();
+  },
+  allerMarcher() {
+    this.etat = "marche"; this.tEtat = 0; this.pasEtat = 0;
+    $("aide").classList.add("visible");
+    Voix.dire(unDe(THEME.voix.marche));
+  }
+};
+
+/* ---------- barre du haut ---------- */
+function majBarre(anime) {
+  const n = Sauve.data.parCadeau, faits = Sauve.data.trouves % n || (Sauve.data.trouves > 0 && Jeu.etat === "defi" ? n : 0);
+  const b = $("barre"); b.innerHTML = "";
+  for (let i = 0; i < n; i++) { const s = document.createElement("span"); s.className = "slot" + (i < faits ? " plein" : ""); if (!(anime && i === faits - 1)) s.style.animation = "none"; s.textContent = THEME.emojiCible; b.appendChild(s); }
+  const g = document.createElement("span"); g.className = "cadeau"; g.textContent = THEME.emojiCadeau; b.appendChild(g);
+}
+
+/* =====================================================================
+   DÉFIS (pour un enfant de 4 ans : on touche, on glisse, on bouge)
+   ===================================================================== */
+const zone = $("defiZone");
+let consigne = null; // dernière consigne, pour le bouton 🔊
+async function direConsigne(parts) { consigne = parts; for (const [txt, lang] of parts) { await Voix.dire(txt, lang || "fr", { couper: false }); } }
+$("rejouer").onclick = () => { Son.debloquer(); if (consigne) { Voix.stop(); direConsigne(consigne); } };
+
+const DEFIS = {
+  // 1. Compter de 1 à 10 en anglais
+  compter(fin) {
+    $("defiIcone").textContent = "⭐";
+    zone.innerHTML = ""; const g = document.createElement("div"); g.className = "grille"; g.style.gridTemplateColumns = "repeat(" + (W > H ? 5 : 3) + ", auto)";
+    if (W <= H) g.style.gridTemplateColumns = "repeat(4, auto)";
+    zone.appendChild(g); let k = 0;
+    const etoiles = [];
+    for (let i = 0; i < 10; i++) { const b = document.createElement("button"); b.className = "etoile"; b.innerHTML = '<span class="gris">⭐</span>'; g.appendChild(b); etoiles.push(b); b.onclick = suivant; }
+    function suivant() {
+      if (k >= 10) return; const b = etoiles[k]; k++;
+      b.classList.add("allumee"); b.innerHTML = '⭐<span class="num">' + k + "</span>";
+      Son.monte(k); Voix.dire(ANGLAIS[k] + "!", "en", { vitesse: 0.8 });
+      if (k === 10) setTimeout(() => Voix.dire("Great job!", "en").then(fin), 1100);
+    }
+    direConsigne([["On compte jusqu'à dix en anglais ! Touche les étoiles, et répète avec moi."]]);
+  },
+  // 2. Trouver la bonne couleur
+  couleurs(fin) {
+    const coul = melanger([["rouge", "Red", "#e53935"], ["vert", "Green", "#43a047"], ["bleu", "Blue", "#1e88e5"], ["jaune", "Yellow", "#fdd835"], ["violet", "Purple", "#8e24aa"], ["orange", "Orange", "#fb8c00"]]);
+    const boule = col => `<svg viewBox="0 0 100 110"><rect x="40" y="2" width="20" height="14" rx="3" fill="#ffd54a"/><circle cx="50" cy="62" r="44" fill="${col}"/><circle cx="34" cy="46" r="11" fill="rgba(255,255,255,.55)"/></svg>`;
+    choisirLeBon(fin, "🎨", 2, () => {
+      const trois = melanger(coul).slice(0, 3), bon = unDe(trois);
+      return { items: trois.map(c => ({ html: boule(c[2]), bon: c === bon })), dire: [["Touche la boule " + bon[0] + " !"], [bon[1] + "!", "en"]], bravo: [[bon[1] + "!", "en"]] };
+    });
+  },
+  // 3. Mots de Noël en anglais
+  mots(fin) {
+    choisirLeBon(fin, "🔔", 2, () => {
+      const trois = melanger(THEME.mots).slice(0, 3), bon = unDe(trois);
+      return { items: trois.map(m => ({ html: m.e, bon: m === bon })), dire: [["Touche " + bon.fr + " !"], [bon.en + "!", "en"]], bravo: [[bon.en + "!", "en"]] };
+    });
+  },
+  // 4. Les formes
+  formes(fin) {
+    const F = {
+      cercle: ['le cercle', 'Circle', '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#ff7043"/></svg>'],
+      carre: ['le carré', 'Square', '<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" rx="6" fill="#42a5f5"/></svg>'],
+      triangle: ['le triangle', 'Triangle', '<svg viewBox="0 0 100 100"><polygon points="50,8 94,90 6,90" fill="#66bb6a"/></svg>'],
+      etoile: ["l'étoile", 'Star', '<svg viewBox="0 0 100 100"><polygon points="50,5 61,38 96,38 68,59 78,93 50,72 22,93 32,59 4,38 39,38" fill="#ffd54a"/></svg>'],
+      coeur: ['le cœur', 'Heart', '<svg viewBox="0 0 100 100"><path d="M50 88 C 10 60, 2 34, 22 18 C 36 8, 48 18, 50 28 C 52 18, 64 8, 78 18 C 98 34, 90 60, 50 88 Z" fill="#e53935"/></svg>']
+    };
+    choisirLeBon(fin, "🔺", 2, () => {
+      const trois = melanger(Object.values(F)).slice(0, 3), bon = unDe(trois);
+      return { items: trois.map(f => ({ html: f[2], bon: f === bon })), dire: [["Touche " + bon[0] + " !"], [bon[1] + "!", "en"]], bravo: [[bon[1] + "!", "en"]] };
+    });
+  },
+  // 5. Combien ? (compter des objets, jusqu'à 5)
+  combien(fin) {
+    $("defiIcone").textContent = THEME.objetCompte;
+    const n = 2 + Math.floor(Math.random() * 4);
+    zone.innerHTML = ""; const col = document.createElement("div"); col.className = "colonne"; zone.appendChild(col);
+    const rangee = document.createElement("div"); rangee.className = "biscuits"; col.appendChild(rangee);
+    let compte = 0;
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement("button"); b.className = "biscuit"; b.textContent = THEME.objetCompte; rangee.appendChild(b);
+      b.onclick = () => { if (b.dataset.n) return; compte++; b.dataset.n = compte; b.insertAdjacentHTML("beforeend", '<span class="num">' + compte + "</span>"); Son.monte(compte); Voix.dire(ANGLAIS[compte] + "!", "en"); };
+    }
+    const choix = melanger([n, ...melanger([1, 2, 3, 4, 5].filter(v => v !== n)).slice(0, 2)]);
+    const opts = document.createElement("div"); opts.className = "options"; col.appendChild(opts);
+    choix.forEach(v => {
+      const o = document.createElement("button"); o.className = "option nombre"; o.innerHTML = v + '<span class="points">' + "●".repeat(v) + "</span>"; opts.appendChild(o);
+      o.onclick = () => {
+        if (v === n) { o.classList.add("bon"); Son.tada(); Voix.dire(ANGLAIS[n] + "! Yes!", "en").then(fin); opts.querySelectorAll("button").forEach(x => x.onclick = null); }
+        else { o.classList.remove("secoue"); void o.offsetWidth; o.classList.add("secoue"); Son.erreur(); Voix.dire("Compte avec ton doigt !"); }
+      };
+    });
+    direConsigne([["Combien de " + THEME.nomObjetCompte + " ? Touche-les pour compter, puis touche le bon nombre."]]);
+  },
+  // 6. Ranger les jouets dans la boîte (glisser avec le doigt)
+  ranger(fin) {
+    $("defiIcone").textContent = "🧺";
+    zone.innerHTML = '<svg id="boite" viewBox="0 0 260 190"><rect x="10" y="50" width="240" height="135" rx="14" fill="#8d6e63"/><rect x="10" y="50" width="240" height="30" rx="10" fill="#a1887f"/><rect x="0" y="38" width="260" height="24" rx="10" fill="#6d4c41"/><text x="130" y="140" text-anchor="middle" font-size="54">🎄</text></svg>';
+    const jouets = melanger(THEME.jouets).slice(0, 3); let ranges = 0;
+    const zr = zone.getBoundingClientRect();
+    jouets.forEach((e, i) => {
+      const j = document.createElement("div"); j.className = "jouet"; j.textContent = e; zone.appendChild(j);
+      const px = [0.18, 0.5, 0.82][i], py = [0.16, 0.34, 0.14][i];
+      j.style.left = (px * zr.width - 44) + "px"; j.style.top = (py * zr.height) + "px";
+      let dx = 0, dy = 0, tenu = false;
+      j.addEventListener("pointerdown", ev => { tenu = true; j.setPointerCapture(ev.pointerId); j.classList.add("tenu"); const r = j.getBoundingClientRect(); dx = ev.clientX - r.left; dy = ev.clientY - r.top; Son.pop(); });
+      j.addEventListener("pointermove", ev => { if (!tenu) return; const z = zone.getBoundingClientRect(); j.style.left = (ev.clientX - z.left - dx) + "px"; j.style.top = (ev.clientY - z.top - dy) + "px"; });
+      const lacher = () => {
+        if (!tenu) return; tenu = false; j.classList.remove("tenu");
+        const b = $("boite").getBoundingClientRect(), r = j.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        if (cx > b.left - 20 && cx < b.right + 20 && cy > b.top - 30 && cy < b.bottom + 20) {
+          j.classList.add("range"); j.style.pointerEvents = "none"; ranges++;
+          $("boite").classList.remove("content"); void $("boite").offsetWidth; $("boite").classList.add("content");
+          Son.monte(ranges * 3); Voix.dire(ranges < 3 ? unDe(["Oui !", "Bien rangé !", "Encore !"]) : "Tout est rangé !").then(() => { if (ranges === 3) fin(); });
+        }
+      };
+      j.addEventListener("pointerup", lacher); j.addEventListener("pointercancel", lacher);
+    });
+    direConsigne([["Range les jouets dans la boîte ! Fais-les glisser avec ton doigt."]]);
+  },
+  // 7. Bouger pour de vrai
+  bouger(fin) {
+    const a = unDe(THEME.actions); $("defiIcone").textContent = "🤸";
+    zone.innerHTML = ""; const col = document.createElement("div"); col.className = "colonne"; zone.appendChild(col);
+    col.innerHTML = '<div class="grosAction">' + a.e + "</div>";
+    const ok = document.createElement("button"); ok.className = "fini"; ok.textContent = "✔"; col.appendChild(ok);
+    ok.style.visibility = "hidden";
+    direConsigne([[a.t], ["Puis touche le bouton vert."]]).then(() => { ok.style.visibility = "visible"; ok.classList.add("appel"); });
+    setTimeout(() => { ok.style.visibility = "visible"; }, 6000);
+    ok.onclick = () => { ok.onclick = null; Son.tada(); fin(); };
+  }
+};
+
+// défi « touche le bon » générique (couleurs, mots, formes)
+function choisirLeBon(fin, icone, tours, fabriquer) {
+  $("defiIcone").textContent = icone; let tour = 0;
+  const lancer = () => {
+    const q = fabriquer(); zone.innerHTML = "";
+    const opts = document.createElement("div"); opts.className = "options"; zone.appendChild(opts);
+    q.items.forEach(it => {
+      const o = document.createElement("button"); o.className = "option"; o.innerHTML = it.html; opts.appendChild(o);
+      o.onclick = () => {
+        if (it.bon) {
+          opts.querySelectorAll("button").forEach(x => x.onclick = null);
+          o.classList.add("bon"); Son.tada(); tour++;
+          direConsigne(q.bravo.concat([[unDe(["Bravo !", "Oui !", "Super !"])]])).then(() => { tour < tours ? lancer() : fin(); });
+        } else { o.classList.remove("secoue"); void o.offsetWidth; o.classList.add("secoue"); Son.erreur(); Voix.dire("Essaie encore !").then(() => direConsigne(q.dire)); }
+      };
+    });
+    direConsigne(q.dire);
+  };
+  lancer();
+}
+
+function lancerDefi() {
+  if (!Jeu.ordreDefis.length) Jeu.ordreDefis = melanger(Object.keys(DEFIS));
+  const nom = Jeu.ordreDefis.shift();
+  montrer("defi"); Voix.stop();
+  DEFIS[nom](() => bravo().then(() => { cacher("defi"); Jeu.apresDefi(); }));
+}
+async function bravo() {
+  montrer("bravo"); Son.tada(); confettis(1500);
+  await Voix.dire(unDe(THEME.voix.bravo));
+  await pause(400); cacher("bravo");
+}
+
+/* ---------- cadeau ---------- */
+let tapsCadeau = 0, surpriseCourante = null;
+function ouvrirCadeau() {
+  Jeu.etat = "cadeau"; tapsCadeau = 0;
+  surpriseCourante = unDe(THEME.surprises);
+  $("surprise").textContent = surpriseCourante.e; $("surprise").classList.remove("sort");
+  $("couvercle").classList.remove("vole"); $("continuer").style.display = "none";
+  montrer("cadeau"); Son.cloche();
+  Voix.dire(THEME.voix.cadeau);
+}
+$("boiteCadeau").onclick = () => {
+  if (Jeu.etat !== "cadeau" || tapsCadeau >= 3) return;
+  tapsCadeau++; const b = $("boiteCadeau");
+  b.classList.remove("tremble"); void b.offsetWidth; b.classList.add("tremble"); Son.monte(tapsCadeau * 4); Voix.dire(ANGLAIS[tapsCadeau] + "!", "en");
+  if (tapsCadeau === 3) {
+    setTimeout(() => {
+      $("couvercle").classList.add("vole"); $("surprise").classList.add("sort"); Son.tada(); confettis(3000);
+      Sauve.data.cadeaux.push(surpriseCourante.e); Sauve.ecrire();
+      Voix.dire(THEME.voix.ouvert.replace("{s}", surpriseCourante.n)).then(() => { $("continuer").style.display = "block"; Voix.dire(THEME.voix.continuer); });
+    }, 600);
+  }
+};
+$("continuer").onclick = () => { cacher("cadeau"); majBarre(); Jeu.allerMarcher(); };
+
+/* ---------- confettis (au-dessus des écrans) ---------- */
+const cc = $("confettis").getContext("2d"); let confs = [], finConfs = 0;
+function confettis(ms) {
+  finConfs = performance.now() + ms;
+  for (let i = 0; i < 120; i++) confs.push({ x: Math.random() * W, y: -20 - Math.random() * H * 0.5, vx: hasard(-40, 40), vy: hasard(120, 320), r: hasard(5, 11), a: Math.random() * 6, va: hasard(-6, 6), c: unDe(["#ffd54a", "#e53935", "#43a047", "#42a5f5", "#fff", "#ab47bc"]) });
+}
+function dessinerConfettis(dt) {
+  cc.setTransform(DPR, 0, 0, DPR, 0, 0); cc.clearRect(0, 0, W, H);
+  confs = confs.filter(p => p.y < H + 30);
+  for (const p of confs) { p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; cc.save(); cc.translate(p.x, p.y); cc.rotate(p.a); cc.fillStyle = p.c; cc.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); cc.restore(); }
+}
+
+/* ---------- écrans ---------- */
+function montrer(id) { $(id).classList.add("visible"); }
+function cacher(id) { $(id).classList.remove("visible"); }
+function majCollection() {
+  const c = $("collection"); const g = Sauve.data.cadeaux;
+  c.innerHTML = g.length ? g.map(e => "<span>" + e + "</span>").join("") : '<span class="vide">' + THEME.emojiCadeau + "</span>";
+}
+function majAccueil() {
+  $("titre").innerHTML = THEME.titre + "<span>" + THEME.sousTitre + "</span>";
+  document.title = THEME.titre + " " + THEME.sousTitre;
+  $("jouer").firstChild.textContent = THEME.emojiCible;
+  majCollection();
+}
+majAccueil();
+
+/* ---------- caméra ---------- */
+let flux = null;
+async function ouvrirCamera() {
+  if (flux) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+    const v = $("video"); v.srcObject = flux; await v.play().catch(() => {});
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------- démarrage (un appui est obligatoire sur iPhone) ---------- */
+$("jouer").onclick = () => {
+  Son.debloquer();
+  Voix.dire(THEME.voix.accueil); // parler pendant l'appui débloque la voix sur iPhone
+  // demander les capteurs PENDANT l'appui (obligatoire sur iPhone)
+  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {}
+  try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") DeviceMotionEvent.requestPermission().catch(() => {}); } catch (e) {}
+  ouvrirCamera();
+  cacher("accueil"); $("hud").classList.add("visible");
+  Jeu.demarrer();
+  // si aucun capteur ne répond (ordinateur), on regarde autour en glissant le doigt
+  setTimeout(() => { if (Vue.mode !== "capteur") { Vue.mode = "glisser"; Vue.majGlisser(); $("glisse").style.display = "block"; setTimeout(() => $("glisse").style.display = "none", 3500); } }, 1500);
+};
+$("maison").onclick = () => {
+  Voix.stop(); Jeu.etat = "accueil"; Jeu.cible = null;
+  ["defi", "bravo", "cadeau"].forEach(cacher); $("hud").classList.remove("visible"); $("aide").classList.remove("visible");
+  majAccueil(); montrer("accueil");
+};
+
+/* ---------- toucher dans la scène ---------- */
+let glisseDepart = null;
+cv.addEventListener("pointerdown", e => {
+  glisseDepart = { x: e.clientX, y: e.clientY, yaw: Vue.yaw, pitch: Vue.pitch, bouge: false };
+  if (Vue.mode === "capteur") Jeu.toucher(e.clientX, e.clientY);
+});
+cv.addEventListener("pointermove", e => {
+  if (!glisseDepart || Vue.mode !== "glisser") return;
+  const dx = e.clientX - glisseDepart.x, dy = e.clientY - glisseDepart.y;
+  if (Math.hypot(dx, dy) > 8) glisseDepart.bouge = true;
+  Vue.yaw = glisseDepart.yaw - dx * 0.006; Vue.pitch = Math.max(-1.2, Math.min(1.2, glisseDepart.pitch + dy * 0.005)); Vue.majGlisser();
+});
+cv.addEventListener("pointerup", e => {
+  if (glisseDepart && Vue.mode === "glisser" && !glisseDepart.bouge) Jeu.toucher(e.clientX, e.clientY);
+  glisseDepart = null;
+});
+
+/* ---------- parents ---------- */
+$("btnParents").onclick = () => {
+  const r = $("choixNombre"); r.innerHTML = "";
+  [3, 5, 7].forEach(n => { const b = document.createElement("button"); b.className = "choix" + (Sauve.data.parCadeau === n ? " actif" : ""); b.textContent = n + " " + THEME.emojiCible; b.onclick = () => { Sauve.data.parCadeau = n; Sauve.ecrire(); $("btnParents").onclick(); }; r.appendChild(b); });
+  montrer("parents");
+};
+$("toutEffacer").onclick = () => { Sauve.data.cadeaux = []; Sauve.data.trouves = 0; Sauve.ecrire(); majCollection(); $("toutEffacer").textContent = "C'est effacé ✔"; };
+$("fermerParents").onclick = () => { cacher("parents"); $("toutEffacer").textContent = "Effacer les cadeaux gagnés"; majCollection(); };
+
+/* ---------- boucle d'animation ---------- */
+const na = $("neigeAccueil").getContext("2d");
+let avant = performance.now();
+function boucle(now) {
+  const dt = Math.min(0.05, (now - avant) / 1000); avant = now;
+  if (Jeu.etat !== "accueil") {
+    Jeu.maj(dt);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+    dessinerNeige(ctx, Jeu.t, dt, 0.6);
+    Jeu.dessiner(ctx);
+    dessinerEclats(ctx, dt);
+  } else {
+    na.setTransform(DPR, 0, 0, DPR, 0, 0); na.clearRect(0, 0, W, H); dessinerNeige(na, now / 1000, dt, 1);
+  }
+  if (confs.length) dessinerConfettis(dt); else if (now < finConfs + 100) { cc.clearRect(0, 0, W * DPR, H * DPR); }
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>

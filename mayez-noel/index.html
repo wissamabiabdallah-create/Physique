@@ -67,7 +67,7 @@
   .rejouer{width:64px; height:64px; border-radius:50%; background:rgba(255,255,255,.18); font-size:32px}
   #defiZone{flex:1; width:100%; position:relative; display:flex; align-items:center; justify-content:center}
   .grille{display:grid; gap:12px; justify-content:center; align-content:center}
-  .etoile{width:min(17vw,84px); height:min(17vw,84px); border-radius:22px; background:rgba(255,255,255,.08); font-size:min(11vw,56px); display:flex; align-items:center; justify-content:center; position:relative; transition:transform .2s}
+  .etoile{width:min(16vw,84px); height:min(16vw,84px); border-radius:22px; background:rgba(255,255,255,.08); font-size:min(11vw,56px); display:flex; align-items:center; justify-content:center; position:relative; transition:transform .2s}
   .etoile .gris{filter:grayscale(1); opacity:.35}
   .etoile.allumee{background:rgba(255,213,74,.25); transform:scale(1.1)}
   .etoile .num{position:absolute; bottom:-6px; right:-4px; background:var(--rouge); color:#fff; border-radius:50%; width:32px; height:32px; font-size:20px; display:flex; align-items:center; justify-content:center; font-weight:bold; box-shadow:0 2px 0 #7a0c0c}
@@ -606,13 +606,13 @@ const DEFIS = {
   // 1. Compter de 1 à 10 en anglais
   compter(fin) {
     $("defiIcone").textContent = "⭐";
-    zone.innerHTML = ""; const g = document.createElement("div"); g.className = "grille"; g.style.gridTemplateColumns = "repeat(" + (W > H ? 5 : 3) + ", auto)";
-    if (W <= H) g.style.gridTemplateColumns = "repeat(4, auto)";
+    zone.innerHTML = ""; const g = document.createElement("div"); g.className = "grille"; g.style.gridTemplateColumns = "repeat(5, auto)";
     zone.appendChild(g); let k = 0;
     const etoiles = [];
     for (let i = 0; i < 10; i++) { const b = document.createElement("button"); b.className = "etoile"; b.innerHTML = '<span class="gris">⭐</span>'; g.appendChild(b); etoiles.push(b); b.onclick = suivant; }
+    let dernier = 0;
     function suivant() {
-      if (k >= 10) return; const b = etoiles[k]; k++;
+      if (k >= 10 || performance.now() - dernier < 650) return; dernier = performance.now(); const b = etoiles[k]; k++;
       b.classList.add("allumee"); b.innerHTML = '⭐<span class="num">' + k + "</span>";
       Son.monte(k); Voix.dire(ANGLAIS[k] + "!", "en", { vitesse: 0.8 });
       if (k === 10) setTimeout(() => Voix.dire("Great job!", "en").then(fin), 1100);

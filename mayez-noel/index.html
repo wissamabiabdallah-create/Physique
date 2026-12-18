@@ -1234,6 +1234,8 @@ const DEFIS = {
     zone.innerHTML = '<div class="ciel"></div>'; const ciel = zone.querySelector(".ciel");
     const svg = col => `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="50,5 61,38 96,38 68,59 78,93 50,72 22,93 32,59 4,38 39,38" fill="${col}" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>`;
     let pris = 0, fini = false, depuisBonne = 0; progres(total, 0);
+    // la couleur à attraper reste visible en haut de l'écran
+    $("defiIcone").innerHTML = '<span style="display:inline-block;width:1.1em;height:1.1em">' + svg(C[cible][0]) + "</span>";
     const tomber = () => {
       if (!vivant(g) || fini) return;
       depuisBonne++;
@@ -1256,7 +1258,7 @@ const DEFIS = {
   },
   // 11. Bouger en comptant en anglais
   bouger(fin) {
-    const a = unDe(THEME.actions), g = genDefi; $("defiIcone").textContent = "🤸"; progres(0);
+    const a = unDe(THEME.actions), g = genDefi; $("defiIcone").textContent = "🦘"; progres(0);
     zone.innerHTML = ""; const col = document.createElement("div"); col.className = "colonne"; zone.appendChild(col);
     col.innerHTML = '<div class="grosAction">' + a.e + '</div><div class="compteur"></div>';
     const cpt = col.querySelector(".compteur");
@@ -1271,7 +1273,7 @@ const DEFIS = {
     })();
   }
 };
-const NOMS_DEFIS = { compter: "⭐ Compter", couleurs: "🎨 Couleurs", mots: "🔔 Mots", formes: "🔺 Formes", combien: "🍪 Combien", grandPetit: "📏 Grand / petit", suite: "🧩 Suite", intrus: "🔍 Intrus", trier: "🧺 Trier", lettre: "🔤 Lettre M", etoiles: "🌠 Étoiles", bouger: "🤸 Bouger" };
+const NOMS_DEFIS = { compter: "⭐ Compter", couleurs: "🎨 Couleurs", mots: "🔔 Mots", formes: "🔺 Formes", combien: "🍪 Combien", grandPetit: "📏 Grand / petit", suite: "🧩 Suite", intrus: "🔍 Intrus", trier: "🧺 Trier", lettre: "🔤 Lettre M", etoiles: "🌠 Étoiles", bouger: "🦘 Bouger" };
 
 // défi « touche le bon » générique : consigne dite, indice qui clignote si besoin, puis on répète le mot au micro
 function choisirLeBon(fin, icone, tours, fabriquer) {
@@ -1674,7 +1676,7 @@ async function ouvrirCorps() {
   Voix.dire("Pose le téléphone debout, devant toi, et recule pour que je voie tout ton corps !");
   const [okCam, okMod] = await Promise.all([Corps.camera(), Corps.charger()]);
   if (g !== Corps.gen) return;
-  if (!okCam || !okMod) { $("corpsMsg").textContent = (okMod ? "🧠✔" : "🧠✘") + (okCam ? "📷✔" : "📷✘"); Voix.dire(!okCam ? "Je n'arrive pas à ouvrir la caméra." : "Je n'arrive pas à préparer la caméra. Il faut internet la première fois."); return; }
+  if (!okCam || !okMod) { $("corpsMsg").innerHTML = '😕<div style="font-size:22px">' + (okMod ? "🧠✔" : "🧠✘") + " " + (okCam ? "📷✔" : "📷✘") + "</div>"; Voix.dire(!okCam ? "Je n'arrive pas à ouvrir la caméra." : "Je n'arrive pas à préparer la caméra. Il faut internet la première fois."); return; }
   Corps.actif = true; boucleCorps(g); serieCorps(g);
 }
 async function serieCorps(g) {
@@ -1698,7 +1700,7 @@ function unDefiCorps(g, nom) {
     corpsEtat = { ok: false, tenu: 0, cible: nom, sauts: 0, danse: 0, hautRepos: null, enLair: false, prec: null, fini: false, fin };
     $("corpsPose").innerHTML = svgPose(P.dessin); $("corpsMsg").textContent = P.sauts ? "0" : ""; $("corpsJauge").style.setProperty("--p", 0);
     await Voix.dire(P.t); if (g !== Corps.gen) return;
-    corpsEtat.ecoute = true;
+    corpsEtat.ecoute = true; corpsEtat.debut = performance.now() / 1000;
   });
 }
 let dernierRecul = 0;
@@ -1714,6 +1716,8 @@ function boucleCorps(g) {
   if (p) {
     c.save(); c.translate(ox, oy); dessinerSquelette(c, p, vw * k, vh * k, E.ok); c.restore();
     const m = mesures(p);
+    // s'il n'y arrive pas après 35 secondes, on le félicite quand même et on passe à la suite
+    if (E.ecoute && !E.fini && maintenant - E.debut > 35) { Musique.arreter(); reussi(g); }
     if (E.ecoute && !E.fini) {
       if (!m.entier && maintenant - dernierRecul > 7) { dernierRecul = maintenant; Voix.dire("Recule un peu, je dois voir tes pieds !"); }
       const P = POSES[E.cible];
@@ -1728,7 +1732,7 @@ function boucleCorps(g) {
         }
       } else if (P.danse) {
         // danser : beaucoup de mouvement des bras et des jambes
-        if (E.prec) { let s = 0; for (const i of [13, 14, 15, 16, 25, 26, 27, 28]) s += Math.hypot(p[i].x - E.prec[i].x, p[i].y - E.prec[i].y); if (s / m.tronc > 0.35) E.danse += dt; }
+        if (E.prec) { let s = 0; for (const i of [13, 14, 15, 16, 25, 26, 27, 28]) s += Math.hypot(p[i].x - E.prec[i].x, p[i].y - E.prec[i].y); if (s / m.tronc > 0.25) E.danse += dt; }
         E.prec = p.map(l => ({ x: l.x, y: l.y }));
         $("corpsJauge").style.setProperty("--p", Math.min(1, E.danse / P.danse));
         if (!E.musique) { E.musique = true; Musique.jouer(); }

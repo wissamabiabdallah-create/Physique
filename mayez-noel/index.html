@@ -20,6 +20,7 @@
   #camAide button{margin:12px 6px 0; padding:14px 18px; border-radius:18px; font-size:20px; font-weight:bold; background:#2e7d32; color:#fff}
   #camAide button.second{background:#757575}
   #camCode{font-size:13px; color:#888; margin-top:8px}
+  #btnCorps{display:none !important}
   #scene{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:block}
   .ecran{position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
   .ecran.visible{display:flex}
@@ -1293,6 +1294,10 @@ function choisirLeBon(fin, icone, tours, fabriquer) {
 }
 
 function lancerDefi() {
+  if (Sauve.data.trouves % 3 === 0) { defiCorpsSapin(); return; }
+  lancerDefiNormal();
+}
+function lancerDefiNormal() {
   genDefi++; Ecoute.arreter();
   if (!Jeu.ordreDefis.length) Jeu.ordreDefis = melanger(Object.keys(DEFIS));
   const nom = Jeu.ordreDefis.shift(), g = genDefi;
@@ -1535,20 +1540,24 @@ function texteCamera(e) {
 function montrerAideCamera(e, mode) {
   $("camTexte").innerHTML = texteCamera(e);
   $("camCode").textContent = "code : " + ((e && (e.name || e.message)) || "?");
-  $("camSans").textContent = mode === "corps" ? "🏠 Accueil" : "▶ Jouer sans caméra";
+  $("camSans").textContent = mode === "corps" ? "🏠 Accueil" : mode === "corpsSapin" ? "▶ Un autre défi" : "▶ Jouer sans caméra";
   $("camAide").dataset.mode = mode; $("camAide").classList.add("visible");
 }
 function cacherAideCamera() { $("camAide").classList.remove("visible"); }
-const enChasse = () => ["marche", "chercher", "defi"].includes(Jeu.etat);
+const enChasse = () => !["accueil", "corps", "deco"].includes(Jeu.etat);
 async function demarrerCameraChasse() {
   const ok = await ouvrirCamera();
   if (ok) cacherAideCamera(); else if (enChasse()) montrerAideCamera(camErreur, "chasse");
 }
 $("camReessayer").onclick = () => {
   cacherAideCamera();
-  if ($("camAide").dataset.mode === "corps") { Corps.arreter(); ouvrirCorps(); } else demarrerCameraChasse();
+  const m = $("camAide").dataset.mode;
+  if (m === "corps") { Corps.arreter(); ouvrirCorps(); } else if (m === "corpsSapin") defiCorpsSapin(); else demarrerCameraChasse();
 };
-$("camSans").onclick = () => { cacherAideCamera(); if ($("camAide").dataset.mode === "corps") $("retour").onclick(); };
+$("camSans").onclick = () => {
+  cacherAideCamera(); const m = $("camAide").dataset.mode;
+  if (m === "corps") $("retour").onclick(); else if (m === "corpsSapin") { Jeu.etat = "defi"; demarrerCameraChasse(); lancerDefiNormal(); }
+};
 // au retour dans Safari, l'iPhone a souvent coupé la caméra : on la rouvre
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
@@ -1693,6 +1702,33 @@ async function ouvrirCorps() {
   if (!okCam || !okMod) { $("corpsMsg").innerHTML = '😕<div style="font-size:22px">' + (okMod ? "🧠✔" : "🧠✘") + " " + (okCam ? "📷✔" : "📷✘") + "</div>"; Voix.dire(!okCam ? "Je n'arrive pas à ouvrir la caméra." : "Je n'arrive pas à préparer la caméra. Il faut internet la première fois."); return; }
   Corps.actif = true; boucleCorps(g); serieCorps(g);
 }
+// défi du corps sorti d'un sapin : caméra de devant, un mouvement, puis retour à la caméra de derrière
+async function defiCorpsSapin() {
+  const g = ++Corps.gen; Jeu.etat = "corps"; genDefi++; Ecoute.arreter(); Voix.stop();
+  if (!Jeu.ordreCorps || !Jeu.ordreCorps.length) Jeu.ordreCorps = melanger(["etoile", "bras", "avion", "tete", "unPied", "grenouille", "sauts", "danse"]);
+  const nom = Jeu.ordreCorps.shift();
+  fermerCamera(); // une seule caméra à la fois sur iPhone
+  montrer("corps"); $("corpsProgres").innerHTML = ""; $("corpsPose").innerHTML = '<div class="trophee">🤸</div>'; $("corpsMsg").textContent = "⏳"; $("corpsJauge").style.setProperty("--p", 0);
+  const [, okCam, okMod] = await Promise.all([
+    Voix.dire("Défi du corps ! Pose le téléphone debout, devant toi, et recule pour que je voie tout ton corps !"),
+    Corps.camera(), Corps.charger()]);
+  if (g !== Corps.gen) return;
+  if (!okCam || !okMod) {
+    Corps.arreter(); cacher("corps");
+    if (!okCam) { Jeu.etat = "defi"; montrerAideCamera(Corps.erreur, "corpsSapin"); return; }
+    Jeu.etat = "defi"; demarrerCameraChasse(); lancerDefiNormal(); return; // modèle pas prêt (pas d'internet) : un autre défi
+  }
+  $("corpsMsg").textContent = "";
+  Corps.actif = true; boucleCorps(g);
+  await unDefiCorps(g, nom);
+  if (g !== Corps.gen) return;
+  Corps.arreter(); cacher("corps");
+  Jeu.etat = "defi";
+  await Voix.dire("Reprends le téléphone ! On cherche le prochain sapin !");
+  if (Jeu.etat !== "defi") return;
+  demarrerCameraChasse();
+  Jeu.apresDefi();
+}
 async function serieCorps(g) {
   const liste = melanger(["etoile", "bras", "avion", "tete", "unPied", "grenouille"]).slice(0, 3);
   liste.splice(1, 0, "sauts"); liste.push("danse");
@@ -1760,7 +1796,8 @@ function boucleCorps(g) {
         if (E.tenu >= P.tenir) reussi(g);
       }
     }
-  } else if (E.ecoute && maintenant - dernierRecul > 7) { dernierRecul = maintenant; Voix.dire("Je ne te vois pas ! Mets-toi devant le téléphone !"); }
+  } else if (E.ecoute && !E.fini && maintenant - E.debut > 45) { Musique.arreter(); reussi(g); }
+  else if (E.ecoute && maintenant - dernierRecul > 7) { dernierRecul = maintenant; Voix.dire("Je ne te vois pas ! Mets-toi devant le téléphone !"); }
   requestAnimationFrame(() => boucleCorps(g));
 }
 async function reussi(g) {

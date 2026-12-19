@@ -260,6 +260,18 @@ function aide() { derniereAide = horloge; const o = ouEst(); dire(o === "derrier
 function jeter(s) { scene.remove(s); s.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); }
 function distSol(p) { const dx = camera.position.x - p.x, dz = camera.position.z - p.z; return Math.hypot(dx, dz); }
 const vProj = new THREE.Vector3();
+// garde : quoi que dise le suivi (voiture, nuit, téléphone secoué), le sapin doit rester grand à l'écran :
+// entre 35 % et 85 % de la hauteur de l'écran ; sinon on l'agrandit (ou le réduit) doucement, le pied toujours au sol
+const vBas = new THREE.Vector3(), vHaut = new THREE.Vector3();
+function garderTailleEcran(dt) {
+  if (!sapin || horloge - sapin.userData.ne < 1.2) return;
+  vBas.copy(sapin.position).project(camera); if (vBas.z > 1 || Math.abs(vBas.x) > 1.2) return;   // seulement quand il le voit
+  vHaut.copy(sapin.position); vHaut.y += 1.15 * sapin.userData.taille; vHaut.project(camera);
+  const frac = Math.abs(vHaut.y - vBas.y) / 2;
+  if (frac < 0.35) sapin.userData.taille *= 1 + Math.min(2, dt * 4);
+  else if (frac > 0.85) sapin.userData.taille *= 1 - Math.min(0.5, dt * 1.5);
+  sapin.userData.fracEcran = frac;
+}
 function suivreSapin(dt) {
   const f = $("fleche");
   if (!sapin || phase !== "cache") { f.hidden = true; return; }
@@ -443,6 +455,7 @@ const moduleJeu = {
       if (phase === "disparait" && disparait >= 1) finDisparition(); else sapin.userData.animer(dt);
     }
     suivreSapin(dt);
+    if (phase === "cache" || phase === "trouve" || phase === "toucher") garderTailleEcran(dt);
   },
   onCameraStatusChange: ({ status }) => {
     note("caméra : " + status);
@@ -517,7 +530,7 @@ setInterval(() => {
   const cam = camDebut ? "📷 " + Math.floor((n - camDebut) / 1000) + " s" + ($("etat").dataset.coupe ? " ARRÊTÉE" : "") : "📷 –";
   $("etat").textContent = cam + " · images : " + images + " · suivi : " + (suivi || "–") + " · micro : " + micro + " · coupures : " + coupures +
     "\nchasse : " + (phase || "–") + " · trouvés : " + trouves + " / " + NB_SAPINS + " · ramassés : " + collection.objets.length + " · pas : " + pas + " · " + (marcheEnCours ? "🚶 il marche" : "arrêté") + " · minuteur : " + tempsMarche.toFixed(0) + " / " + (phase === "debut" ? PREMIER : MARCHE_PAR_SAPIN) + " s" + (tMotion ? "" : " · capteur de mouvement : rien reçu") +
-    (sapin ? "\nsapin caché à " + cote + " : à " + dActuelle.toFixed(1) + " u · à l'écran : " + (aLEcran ? "oui" : "non") : "") + "\n" + journal.join("\n");
+    (sapin ? "\nsapin caché à " + cote + " : à " + dActuelle.toFixed(1) + " u · à l'écran : " + (aLEcran ? "oui" : "non") + " · taille " + sapin.userData.taille.toFixed(2) + " · " + Math.round((sapin.userData.fracEcran || 0) * 100) + " % de l'écran · téléphone à " + camera.position.y.toFixed(1) + " u" : "") + "\n" + journal.join("\n");
 }, 500);
 </script>
 </body>

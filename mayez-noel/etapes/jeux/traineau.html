@@ -19,7 +19,7 @@
    Les cadeaux sont posés sur la neige devant lui : il passe dessus, le cadeau saute dans le traîneau et s'empile.
    Tout est dessiné en formes : l'iPhone ne dessine pas les emojis dans une toile. */
 const TOTAL = 10;
-Son.charger(["traineau_intro", "traineau_fin", "traineau_etoile", ...NOMBRES]);
+Son.charger(["traineau_intro", "traineau_fin", "lutin_pris", "lutin_pris2", "lutins_arrivent", ...NOMBRES]);
 const c = $("scene"), x = c.getContext("2d");
 let W = 0, H = 0, R = 1, HZ = 0, SY = 0;
 function taille() { R = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * R; c.height = H * R; x.setTransform(R, 0, 0, R, 0, 0); HZ = H * 0.3; SY = H * 0.78; }
@@ -88,6 +88,36 @@ function cadeau(px, py, s, papier, rot = 0, etoile = false, age = 0, sansOmbre =
   x.restore();
 }
 
+/* ---------- le lutin coquin (dessiné en formes) ---------- */
+function lutinCoquin(px, py, s, t, o) {
+  x.save(); x.translate(px, py); if (o.fuit) x.scale(o.fuit, 1);
+  const saut = Math.abs(Math.sin(t * 9)) * s * 0.05; x.translate(0, -saut);
+  x.fillStyle = "rgba(20,40,90,.2)"; x.beginPath(); x.ellipse(0, saut, s * 0.3, s * 0.07, 0, 0, 7); x.fill();
+  x.lineCap = "round"; x.lineJoin = "round";
+  x.fillStyle = "#4a148c"; x.fillRect(-s * 0.15, -s * 0.2, s * 0.1, s * 0.2); x.fillRect(s * 0.05, -s * 0.2, s * 0.1, s * 0.2);
+  x.fillStyle = "#3e2723"; x.beginPath(); x.ellipse(-s * 0.13, 0, s * 0.11, s * 0.045, 0, 0, 7); x.ellipse(s * 0.13, 0, s * 0.11, s * 0.045, 0, 0, 7); x.fill();
+  x.fillStyle = "#7b1fa2"; x.beginPath(); x.moveTo(-s * 0.22, -s * 0.18); x.lineTo(-s * 0.16, -s * 0.52); x.lineTo(s * 0.16, -s * 0.52); x.lineTo(s * 0.22, -s * 0.18); x.closePath(); x.fill();
+  x.fillStyle = "#ffd54a"; x.fillRect(-s * 0.18, -s * 0.32, s * 0.36, s * 0.04);
+  // bras levés, coquins
+  x.strokeStyle = "#7b1fa2"; x.lineWidth = s * 0.07; const b = Math.sin(t * 10) * 0.3;
+  x.beginPath(); x.moveTo(-s * 0.15, -s * 0.46); x.lineTo(-s * 0.3, -s * 0.62 + b * s * 0.1); x.stroke();
+  x.beginPath(); x.moveTo(s * 0.15, -s * 0.46); x.lineTo(s * 0.3, -s * 0.62 - b * s * 0.1); x.stroke();
+  x.fillStyle = "#ffcc9a"; x.beginPath(); x.arc(-s * 0.31, -s * 0.64 + b * s * 0.1, s * 0.045, 0, 7); x.arc(s * 0.31, -s * 0.64 - b * s * 0.1, s * 0.045, 0, 7); x.fill();
+  // tête, oreilles, sourire malin, sourcils
+  x.fillStyle = "#ffcc9a"; x.beginPath(); x.moveTo(-s * 0.15, -s * 0.68); x.lineTo(-s * 0.29, -s * 0.78); x.lineTo(-s * 0.14, -s * 0.62); x.moveTo(s * 0.15, -s * 0.68); x.lineTo(s * 0.29, -s * 0.78); x.lineTo(s * 0.14, -s * 0.62); x.fill();
+  x.beginPath(); x.arc(0, -s * 0.66, s * 0.15, 0, 7); x.fill();
+  x.fillStyle = "#3e2723"; x.beginPath(); x.arc(-s * 0.055, -s * 0.68, s * 0.022, 0, 7); x.arc(s * 0.055, -s * 0.68, s * 0.022, 0, 7); x.fill();
+  x.strokeStyle = "#3e2723"; x.lineWidth = s * 0.02;
+  x.beginPath(); x.moveTo(-s * 0.1, -s * 0.76); x.lineTo(-s * 0.02, -s * 0.72); x.moveTo(s * 0.1, -s * 0.76); x.lineTo(s * 0.02, -s * 0.72); x.stroke();
+  x.beginPath(); x.moveTo(-s * 0.07, -s * 0.61); x.quadraticCurveTo(0, -s * 0.56, s * 0.08, -s * 0.63); x.stroke();
+  // bonnet violet à rayures
+  x.fillStyle = "#6a1b9a"; x.beginPath(); x.moveTo(-s * 0.17, -s * 0.75); x.quadraticCurveTo(-s * 0.1, -s * 1.15, -s * 0.36, -s * 1.08); x.quadraticCurveTo(-s * 0.08, -s * 0.98, s * 0.17, -s * 0.75); x.fill();
+  x.fillStyle = "#ffd54a"; x.beginPath(); x.arc(-s * 0.37, -s * 1.07, s * 0.045, 0, 7); x.fill();
+  x.fillStyle = "#e1bee7"; x.beginPath(); x.ellipse(0, -s * 0.76, s * 0.19, s * 0.045, 0, 0, 7); x.fill();
+  // le cadeau volé, porté au-dessus de la tête
+  if (o.cadeauVole) cadeau(0, -s * 0.72 - s * 0.06, s * 0.36, o.cadeauVole, Math.sin(t * 6) * 0.15, false, 0, true);
+  x.restore();
+}
 /* ---------- le traîneau vu de derrière, avec ses rennes ---------- */
 const trn = { voie: 0, vise: 0, bal: 0, pile: [] };
 function renne(px, py, s, t, dec) {
@@ -146,6 +176,7 @@ function dessinerTraces(s) {
 }
 
 /* ---------- le jeu ---------- */
+let dernierLutin = -99, lutinsAnnonces = false, voleurs = [];
 let objets = [], sauts = [], pris = 0, joue = false, fini = false, prochain = 0, temps = 0, avant = performance.now(), vitesse = 0.32;
 let gamma = null, zeroGamma = null, doigt = 0;
 addEventListener("deviceorientation", e => { if (e.gamma == null || !Number.isFinite(e.gamma)) return; gamma = gamma == null ? e.gamma : gamma * 0.8 + e.gamma * 0.2; });
@@ -174,7 +205,11 @@ function boucle(n) {
   for (const p of paillettes) { p.d += av; if (p.d > 1.45) { p.d = 0; p.voie = (Math.random() * 2 - 1) * 1.3; } }
   if (joue && !fini && temps > prochain) {
     prochain = temps + hasard(1.6, 2.4);
-    objets.push({ voie: hasard(-0.6, 0.6), d: 0.02, papier: unDe(PAPIERS), etoile: Math.random() < 0.15, age: 0, rot: hasard(-0.15, 0.15) });
+    const lutinPossible = trn.pile.length >= 3 && !objets.some(o => o.lutin) && temps - dernierLutin > 5;
+    if (lutinPossible && Math.random() < 0.4) {
+      dernierLutin = temps; objets.push({ lutin: true, voie: hasard(-0.55, 0.55), d: 0.02, age: 0 });
+      if (!lutinsAnnonces) { lutinsAnnonces = true; Son.dire("lutins_arrivent"); }
+    } else objets.push({ voie: hasard(-0.6, 0.6), d: 0.02, papier: unDe(PAPIERS), etoile: false, age: 0, rot: hasard(-0.15, 0.15) });
   }
   for (const o of objets) { o.d += av; o.age += dt; }
   for (const p of paillettes) { x.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(temps * 3 + p.p)); x.fillStyle = "#ffffff"; x.beginPath(); x.arc(ecranX(p.voie, p.d), ecranY(p.d), 1.2 * echelle(p.d) + 0.4, 0, 7); x.fill(); }
@@ -182,15 +217,18 @@ function boucle(n) {
   // de loin à près ; les traces juste avant le traîneau
   const liste = [];
   for (const sp of sapins) liste.push({ d: sp.d, f: () => sapinNeige(ecranX(sp.cote * sp.voie, sp.d), ecranY(sp.d), H * 0.16 * sp.h * echelle(sp.d)) });
-  for (const o of objets) liste.push({ d: o.d, f: () => cadeau(ecranX(o.voie, o.d), ecranY(o.d), Math.min(W * 0.13, 64) * echelle(o.d), o.papier, o.rot, o.etoile, o.age) });
+  for (const o of objets) liste.push({ d: o.d, f: () => o.lutin ? lutinCoquin(ecranX(o.voie, o.d), ecranY(o.d), Math.min(W * 0.22, 110) * echelle(o.d), temps, o) : cadeau(ecranX(o.voie, o.d), ecranY(o.d), Math.min(W * 0.13, 64) * echelle(o.d), o.papier, o.rot, o.etoile, o.age) });
+  for (const vo of voleurs) liste.push({ d: vo.d, f: () => lutinCoquin(ecranX(vo.voie, vo.d), ecranY(vo.d), Math.min(W * 0.22, 110) * echelle(vo.d), temps, vo) });
   liste.push({ d: 0.999, f: () => dessinerTraces(s) });
   liste.push({ d: 1, f: () => traineauDeDerriere(ecranX(trn.voie, 1), SY, s, temps) });
   liste.sort((a, b) => a.d - b.d).forEach(l => l.f());
   for (let i = objets.length - 1; i >= 0; i--) {
     const o = objets[i];
-    if (!fini && o.d > 0.9 && o.d < 1.05 && Math.abs(o.voie - trn.voie) < 0.26) { objets.splice(i, 1); attrape(o); continue; }
+    if (!fini && o.d > 0.9 && o.d < 1.05 && Math.abs(o.voie - trn.voie) < 0.26) { objets.splice(i, 1); if (o.lutin) vole(o); else attrape(o); continue; }
     if (o.d > 1.45) objets.splice(i, 1);
   }
+  // les lutins voleurs s'enfuient sur le côté, le cadeau au-dessus de la tête
+  for (let i = voleurs.length - 1; i >= 0; i--) { const vo = voleurs[i]; vo.t += dt; if (vo.t > 0.5) { vo.voie += vo.fuit * dt * 1.4; vo.d += av * 0.6; } if (Math.abs(vo.voie) > 2.2) voleurs.splice(i, 1); }
   // un cadeau attrapé saute dans le traîneau et s'empile
   for (let i = sauts.length - 1; i >= 0; i--) {
     const sa = sauts[i]; sa.t += dt / 0.6; const k = Math.min(1, sa.t);
@@ -208,12 +246,21 @@ function boucle(n) {
   if (n - (window.__e || 0) > 500) { window.__e = n; $("etat").textContent = "traîneau " + trn.voie.toFixed(2) + " · penché " + (gamma == null ? "–" : (gamma - (zeroGamma || 0)).toFixed(0) + "°") + " · écran " + W + "×" + H + " · " + pris + "/" + TOTAL; }
   requestAnimationFrame(boucle);
 }
+async function vole(o) {
+  if (!trn.pile.length) return;
+  const p = trn.pile.pop(); pris = Math.max(0, pris - 1); majCompteur();
+  const fuit = o.voie < trn.voie ? -1 : 1;
+  voleurs.push({ voie: trn.voie + fuit * 0.25, d: 1.02, fuit, t: 0, cadeauVole: p.papier });
+  // petit rire coquin
+  [880, 1046, 784, 988, 698].forEach((f, i) => Son.note(f, 0.1, i * 0.09, "square", 0.035));
+  await pause(500); Son.dire(unDe(["lutin_pris", "lutin_pris2"]));
+}
 async function attrape(o) {
   pris++; majCompteur();
   sauts.push({ o, x0: ecranX(o.voie, o.d), y0: ecranY(o.d), t: 0 });
   Son.note(880, 0.12, 0, "triangle", 0.06); Son.note(1320, 0.15, 0.06, "triangle", 0.05);
   if (pris >= TOTAL) { fini = true; Son.arreterMusique(); await Son.dire(NOMBRES[pris - 1]); await pause(500); await victoire({ phrase: "traineau_fin", emoji: "🛷" }); return; }
-  if (o.etoile) { Son.magie(); Son.dire("traineau_etoile"); } else Son.dire(NOMBRES[pris - 1]);
+  Son.dire(NOMBRES[pris - 1]);
 }
 requestAnimationFrame(boucle);
 

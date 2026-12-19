@@ -14,9 +14,10 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
-versionJeu("v3");
-const TOTAL = 10;
-Son.charger(["boules_intro", "boules_fin", "boules_rate", "dame_visee", "dame_arrive", ...NOMBRES]);
+versionJeu("v4");
+const TOTAL = 30;
+const NOMBRES30 = Array.from({ length: 30 }, (_, i) => "n" + (i + 1));
+Son.charger(["boules_intro", "boules_fin", "boules_rate", "dame_visee", "dame_arrive", ...NOMBRES30]);
 const c = $("scene"), x = c.getContext("2d");
 let W = 0, H = 0, R = 1;
 function taille() { R = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * R; c.height = H * R; x.setTransform(R, 0, 0, R, 0, 0); }
@@ -129,17 +130,18 @@ function vieilleDame(px, py, s, o) {
 /* ---------- le jeu ---------- */
 let derniereDame = -99, dameAnnoncee = false, damesVues = new Set();
 let bons = [], boules = [], taches = [], touches = 0, joue = false, fini = false, prochain = 0, rates = 0, temps = 0, avant = performance.now();
-function majCompteur() { $("compteur").innerHTML = Array.from({ length: TOTAL }, (_, i) => '<span class="' + (i < touches ? "plein" : "") + '">⛄</span>').join(""); }
+// 30 bonshommes : une barre qui se remplit, avec le nombre
+function majCompteur() { $("compteur").innerHTML = '<span class="plein" style="font-size:24px">⛄</span><b style="font:bold 22px system-ui;min-width:70px;text-align:center;align-self:center">' + touches + ' / ' + TOTAL + '</b><i style="align-self:center;display:block;width:110px;height:12px;border-radius:6px;background:rgba(255,255,255,.35);overflow:hidden"><i style="display:block;height:100%;width:' + (touches / TOTAL * 100) + '%;background:#ffd54a;transition:width .3s"></i></i>'; }
 majCompteur();
 function nouveau() {
   const libres = TROUS.map((t, i) => i).filter(i => !bons.some(b => b.trou === i));
   if (!libres.length) return;
   const i = unDe(libres);
   // la vieille dame vient à coup sûr quand il a 3, 6 et 8 points (une fois pour chacun)
-  const palier = [3, 6, 8].find(k => touches >= k && !damesVues.has(k));
+  const palier = [4, 9, 14, 19, 24, 28].find(k => touches >= k && !damesVues.has(k));
   const dame = palier != null && !bons.some(b => b.dame);
   if (dame) { damesVues.add(palier); derniereDame = temps; if (!dameAnnoncee) { dameAnnoncee = true; Son.dire("dame_arrive"); } }
-  bons.push({ trou: i, monte: 0, age: 0, vie: dame ? hasard(3.2, 4) : hasard(2.6, 3.6), etat: "sort", dame, echarpe: unDe(ECHARPES), penche: 0, chapeau: { x: 0, y: 0, r: 0, vx: 0, vy: 0 } });
+  bons.push({ trou: i, monte: 0, age: 0, vie: dame ? hasard(3.2, 4) : hasard(2.6, 3.6) * (1 - touches / TOTAL * 0.4), etat: "sort", dame, echarpe: unDe(ECHARPES), penche: 0, chapeau: { x: 0, y: 0, r: 0, vx: 0, vy: 0 } });
 }
 function position(b) { const [u, v] = TROUS[b.trou], s = Math.min(W * 0.2, H * 0.13) * (0.75 + v * 0.45); return { px: u * W, py: v * H, s }; }
 
@@ -164,13 +166,13 @@ function impact(b) {
   }
   cible.etat = "touche"; cible.age = 0; cible.chapeau.vx = hasard(-1.2, 1.2); cible.chapeau.vy = -3.2; touches++; majCompteur();
   Fete.eclat(b.x1, b.y1, 30, ["#ffffff", "#e3f2fd", "#bbdefb", "#ffd54a"]); Son.pouf(); Son.clochette(touches);
-  if (touches >= TOTAL) { fini = true; Son.arreterMusique(); Son.dire(NOMBRES[touches - 1]).then(() => pause(400)).then(() => victoire({ phrase: "boules_fin", emoji: "⛄" })); }
-  else Son.dire(NOMBRES[touches - 1]);
+  if (touches >= TOTAL) { fini = true; Son.arreterMusique(); Son.dire(NOMBRES30[touches - 1]).then(() => pause(400)).then(() => victoire({ phrase: "boules_fin", emoji: "⛄" })); }
+  else Son.dire(NOMBRES30[touches - 1]);
 }
 function boucle(n) {
   const dt = Math.min(0.05, (n - avant) / 1000); avant = n; temps += dt;
   decor(temps, dt);
-  if (joue && !fini && temps > prochain && !Son.occupe(700) && bons.filter(b => b.etat !== "touche").length < 2) { prochain = temps + hasard(0.7, 1.4); nouveau(); }
+  if (joue && !fini && temps > prochain && !Son.occupe(700) && bons.filter(b => b.etat !== "touche").length < (touches >= 15 ? 3 : 2)) { prochain = temps + hasard(0.7, 1.4) * (1 - touches / TOTAL * 0.35); nouveau(); }
   // de loin à près : les buttes du fond d'abord
   const ordre = TROUS.map((t, i) => i).sort((a, b) => TROUS[a][1] - TROUS[b][1]);
   for (const i of ordre) {

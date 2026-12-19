@@ -11,19 +11,17 @@
  button.joue{background:#ffe082} button.ref b{background:#2e7d32}
 </style></head><body>
 <h1>🎄 Le prénom de Mayez en arabe</h1>
-<p>« Bonjour » est dit en français par la voix du jeu, puis « Mayez » est dit par une voix arabe. Touche chaque numéro et dis-moi celui qui sonne le mieux.</p>
+<p>Une seule voix, celle du jeu. Elle dit « Bonjour » en français, puis le prénom de Mayez prononcé de plusieurs façons plus proches de l'arabe. Touche chaque numéro et dis-moi celui qui sonne le mieux.</p>
 <div id="liste"></div>
 <script>
 const items = [
-  { t: "Pour comparer", n: "✓", f: "prenom/2.mp3", l: "Ton choix actuel, tout en français", ref: true },
-  { t: "Voix arabe d'homme (Kareem)", n: 1, f: "prenom-arabe/1.mp3", a: "مَايِز" },
-  { n: 2, f: "prenom-arabe/2.mp3", a: "مَايَز" },
-  { n: 3, f: "prenom-arabe/3.mp3", a: "مايز" },
-  { n: 4, f: "prenom-arabe/4.mp3", a: "مَاْيِزْ" },
-  { t: "Autre voix arabe d'homme", n: 5, f: "prenom-arabe/5.mp3", a: "مَايِز" },
-  { n: 6, f: "prenom-arabe/6.mp3", a: "مَايَز" },
-  { t: "Voix arabe rendue plus aiguë, plus proche de la voix du jeu", n: 7, f: "prenom-arabe/7.mp3", a: "مَايِز" },
-  { n: 8, f: "prenom-arabe/8.mp3", a: "مَايَز" }
+  { t: "Pour comparer", n: "✓", f: "prenom/2.mp3", l: "Ton choix actuel", ref: true },
+  { t: "La même voix, le prénom dit plus à l'arabe", n: 1, f: "prenom-arabe/1.mp3", a: "مَايِز" },
+  { n: 2, f: "prenom-arabe/2.mp3", a: "مَايِز" },
+  { n: 3, f: "prenom-arabe/3.mp3", a: "مَايِز" },
+  { n: 4, f: "prenom-arabe/4.mp3", a: "مايز" },
+  { n: 5, f: "prenom-arabe/5.mp3", a: "مَايِز" },
+  { n: 6, f: "prenom-arabe/6.mp3", a: "مَايِز" }
 ];
 let ctx = null; const cache = {}; const liste = document.getElementById("liste");
 for (const it of items) {

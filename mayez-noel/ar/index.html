@@ -16,7 +16,7 @@
   :root{--or:#ffd54a; --rouge:#e53935; --vert:#0b3d2e}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
   html,body{margin:0; height:100%; overflow:hidden; background:#000; font-family:"Chalkboard SE","Comic Sans MS","Trebuchet MS",system-ui,sans-serif; color:#fffdf6; touch-action:none; overscroll-behavior:none}
-  #camerafeed{position:fixed; inset:0; width:100vw; height:100vh; display:block}
+  #camerafeed{position:fixed; left:0; top:0; display:block}
   .ecran{position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom)); text-align:center; transition:opacity .6s}
   .ecran.cache{opacity:0; pointer-events:none}
   #accueil{background:radial-gradient(circle at 50% 30%, #1f6b4f 0%, #0b3d2e 45%, #041a12 100%)}
@@ -32,7 +32,7 @@
   @keyframes tourne{to{transform:rotate(360deg)}}
   #bandeau{position:fixed; z-index:5; left:50%; top:max(14px,env(safe-area-inset-top)); transform:translateX(-50%); width:min(92vw,520px); padding:12px 18px; border-radius:22px; background:rgba(4,26,18,.62); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); font-size:20px; line-height:1.3; text-align:center; box-shadow:0 6px 20px rgba(0,0,0,.35); transition:opacity .4s}
   #bandeau.cache{opacity:0}
-  #barre{position:fixed; z-index:5; left:0; right:0; bottom:max(14px,env(safe-area-inset-bottom)); display:flex; justify-content:center; align-items:flex-end; gap:16px; pointer-events:none}
+  #barre{position:fixed; z-index:5; left:0; right:0; bottom:calc(max(6px,env(safe-area-inset-bottom)) + 58px); display:flex; justify-content:center; align-items:flex-end; gap:16px; pointer-events:none}
   #barre button{pointer-events:auto; border:none; border-radius:50%; color:#fff; box-shadow:0 6px 0 rgba(0,0,0,.35), 0 10px 22px rgba(0,0,0,.35)}
   #planter{width:96px; height:96px; font-size:52px; background:radial-gradient(circle at 40% 35%, #4caf50, #1b5e20)}
   #planter:active{transform:translateY(5px)}
@@ -136,10 +136,18 @@ $("erreurBouton").onclick = () => location.reload();
 let scene, camera, renderer, sol, reticule, sapins = [], horloge = 0, pret = false, suivi = false;
 const MAX_SAPINS = 3, raycaster = new THREE.Raycaster(), centre = new THREE.Vector2(0, 0);
 
+// une petite tache de lumière ronde pour les paillettes
+let texPaillette = null;
+function texturePaillette() {
+  if (texPaillette) return texPaillette;
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.3, "rgba(255,245,200,.8)"); g.addColorStop(1, "rgba(255,245,200,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); texPaillette = new THREE.CanvasTexture(c); return texPaillette;
+}
 // un beau sapin : trois étages, boules qui brillent, guirlande qui clignote, étoile dorée, neige au pied
 function fabriquerSapin() {
   const g = new THREE.Group();
-  const vert = new THREE.MeshStandardMaterial({ color: 0x1f7a3a, roughness: 0.75, flatShading: true });
+  const vert = new THREE.MeshStandardMaterial({ color: 0x0f5a28, roughness: 0.8, flatShading: true });
   const etages = [[0.62, 0.62, 0.42], [0.5, 0.55, 0.78], [0.36, 0.48, 1.1]];
   for (const [r, h, y] of etages) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), vert); c.position.y = y; c.castShadow = true; g.add(c); }
   const tronc = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.25, 10), new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
@@ -159,7 +167,7 @@ function fabriquerSapin() {
   for (let i = 0; i < 40; i++) {
     const t = i / 40, y = 0.18 + t * 1.15, r = 0.6 * (1 - t) + 0.05, a = t * Math.PI * 7;
     const m = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), m); l.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(l); g.userData.lumieres.push(l);
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), m); l.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(l); g.userData.lumieres.push(l);
   }
   // étoile
   const forme = new THREE.Shape();
@@ -176,7 +184,7 @@ function fabriquerSapin() {
   const n = 60, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const a = Math.random() * 7, r = 0.3 + Math.random() * 0.6; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 1.7; pos[i * 3 + 2] = Math.sin(a) * r; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const paillettes = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff8c4, size: 0.035, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const paillettes = new THREE.Points(geo, new THREE.PointsMaterial({ map: texturePaillette(), color: 0xfff8c4, size: 0.07, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(paillettes); g.userData.paillettes = paillettes;
   g.userData.ne = horloge; g.userData.saut = 0;
   return g;
@@ -185,9 +193,8 @@ function fabriquerSapin() {
 function initScene() {
   ({ scene, camera, renderer } = XR8.Threejs.xrScene());
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
-  const soleil = new THREE.DirectionalLight(0xffffff, 0.8); soleil.position.set(2, 6, 3); soleil.castShadow = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.55));
+  const soleil = new THREE.DirectionalLight(0xffffff, 0.7); soleil.position.set(2, 6, 3); soleil.castShadow = true;
   soleil.shadow.mapSize.set(1024, 1024); Object.assign(soleil.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 }); scene.add(soleil);
   // le sol (invisible, mais il reçoit l'ombre des sapins)
   sol = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.3 }));
@@ -213,6 +220,7 @@ function surSol() {
 function planter() {
   if (!pret || sapins.length >= MAX_SAPINS) return;
   const p = surSol(); if (!p) { Voix.dire("Pointe le téléphone vers le sol, {p} !"); return; }
+  if (sapins.some(s => s.position.distanceTo(p) < 1.2)) { Voix.dire("Il y a déjà un sapin ici ! Tourne-toi un peu pour en planter un autre."); bandeau("Tourne-toi un peu pour planter ailleurs ↪️", 3000); return; }
   const s = fabriquerSapin(); s.position.copy(p); s.rotation.y = Math.random() * Math.PI * 2; s.scale.setScalar(0.001);
   scene.add(s); sapins.push(s); Son.magie();
   majCompte();
@@ -249,7 +257,7 @@ function animer(dt) {
     s.position.y = (s.userData.y0 ?? (s.userData.y0 = s.position.y)) + saut * 0.35;
     s.rotation.y += dt * (0.15 + saut * 4);
     s.userData.etoile.rotation.y += dt * 1.5;
-    s.userData.lumieres.forEach((l, i) => l.material.color.setHSL(((horloge * 0.2 + i / 40) % 1), 0.9, 0.5 + 0.3 * Math.sin(horloge * 5 + i)));
+    s.userData.lumieres.forEach((l, i) => l.material.color.setHSL(((horloge * 0.2 + i / 40) % 1), 0.85, 0.7 + 0.2 * Math.sin(horloge * 5 + i)));
     s.userData.boules.forEach((b, i) => b.material.emissiveIntensity = 0.2 + 0.25 * (0.5 + 0.5 * Math.sin(horloge * 3 + i)));
     s.userData.paillettes.rotation.y -= dt * 0.4; s.userData.paillettes.material.opacity = 0.6 + 0.3 * Math.sin(horloge * 6);
   }
@@ -274,9 +282,21 @@ const modulePerso = {
   onException: e => { console.warn(e); montrerErreur("<b>La magie n'a pas pu démarrer.</b><br><br>Ouvre ce lien dans <b>Safari</b> sur l'iPhone, puis touche Réessayer.<br><small style='color:#888'>" + String(e && (e.message || e)).slice(0, 120) + "</small>"); }
 };
 
+// la toile de la caméra doit faire toute la taille de l'écran (sinon l'iPhone n'affiche l'image que dans un coin)
+function remplirEcran() {
+  const c = $("camerafeed"), dpr = Math.min(window.devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
+  c.style.width = w + "px"; c.style.height = h + "px";
+  const lw = Math.round(w * dpr), lh = Math.round(h * dpr);
+  if (c.width !== lw || c.height !== lh) { c.width = lw; c.height = lh; }
+}
+addEventListener("resize", remplirEcran);
+const modulePleinEcran = { name: "pleinecran", onAttach: remplirEcran, onStart: remplirEcran, onDeviceOrientationChange: () => setTimeout(remplirEcran, 300), onVideoSizeChange: remplirEcran };
+
 function demarrerXR() {
+  remplirEcran();
   XR8.XrController.configure({ disableWorldTracking: false, enableVps: false });
   XR8.addCameraPipelineModules([
+    modulePleinEcran,
     XR8.GlTextureRenderer.pipelineModule(),
     XR8.Threejs.pipelineModule(),
     XR8.XrController.pipelineModule(),

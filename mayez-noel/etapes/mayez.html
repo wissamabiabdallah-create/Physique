@@ -234,13 +234,16 @@ function cacherSapin() {
   cote = !cote ? (Math.random() < 0.5 ? "gauche" : "droite") : Math.random() < 0.7 ? (cote === "gauche" ? "droite" : "gauche") : cote;   // le plus souvent, de l'autre côté que la dernière fois
   const angle = (cote === "gauche" ? 1 : -1) * (Math.PI / 2 + (Math.random() - 0.5) * 0.5);   // environ un quart de tour
   const dir = vTmp.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-  const p = new THREE.Vector3(camera.position.x + dir.x * 4.5, 0, camera.position.z + dir.z * 4.5);
+  // distance et taille proportionnelles à la hauteur du téléphone au-dessus du sol : le sapin garde la même taille à l'écran,
+  // même si le suivi de la caméra change d'échelle au fil de la partie
+  const h = Math.max(1.5, Math.min(6, camera.position.y)), loin = 1.5 * h;
+  const p = new THREE.Vector3(camera.position.x + dir.x * loin, 0, camera.position.z + dir.z * loin);
   if (deco) enleverDeco();
   sapin = prendreSapin(); sapin.position.copy(p); sapin.scale.setScalar(0.001);
   sapin.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
-  sapin.userData.taille = 2.6; sapin.userData.ne = horloge;
+  sapin.userData.taille = 0.87 * h; sapin.userData.ne = horloge;
   scene.add(sapin); phase = "cache"; vuDepuis = 0; derniereAide = horloge;
-  note("sapin caché à " + cote); bandeau("🎄 Un sapin est caché ! Cherche-le");
+  note("sapin caché à " + cote + " (téléphone à " + camera.position.y.toFixed(1) + " u du sol)"); bandeau("🎄 Un sapin est caché ! Cherche-le");
   noteSon(1568, 0.4, 0, "triangle", 0.06); noteSon(2093, 0.5, 0.12, "triangle", 0.06);
   (async () => { await dire("chasse_cache"); if (phase === "cache" && !aLEcran) aide(); })();
 }
@@ -303,8 +306,8 @@ function finDisparition() {
 let jeuFini = null;
 function ouvrirJeu() {
   const j = JEUX[(trouves - 1) % JEUX.length], cadre = $("jeuCadre"), f = cadre.querySelector("iframe");
-  phase = "jeu"; enPause = true; note("jeu : " + j.id);
-  try { XR8.pause(); } catch (e) { note("pause : " + e.message); }
+  phase = "jeu"; enPause = true; note("jeu : " + j.id); if (scene) scene.visible = false;
+  // la caméra reste ouverte derrière le jeu (l'arrêter ferait redemander l'autorisation à Safari)
   f.onload = () => {
     // quand le jeu dit « Bravo Mayez ! », on laisse la fête et la phrase finir, puis on revient à la chasse
     try { const w = f.contentWindow, v = w.victoire; w.victoire = o => { const p = v(o); Promise.resolve(p).then(() => setTimeout(fermerJeu, 1800)); return p; }; }
@@ -316,8 +319,8 @@ function ouvrirJeu() {
 function fermerJeu() {
   if (phase !== "jeu") return;
   const cadre = $("jeuCadre"); cadre.hidden = true; cadre.querySelector("iframe").src = "about:blank";
-  try { XR8.resume(); } catch (e) { note("reprise : " + e.message); }
-  derniereImage = performance.now(); setTimeout(() => { enPause = false; }, 4000);
+
+  if (scene) scene.visible = true; derniereImage = performance.now(); setTimeout(() => { enPause = false; }, 4000);
   note("jeu fini, retour à la chasse"); gagnerAccessoire();
 }
 $("fermerJeu").onclick = () => fermerJeu();
@@ -391,14 +394,14 @@ let phaseAvant = "";
 function ouvrirMonSapin() {
   if (!["", "debut", "marche", "cache", "fin"].includes(phase)) return;   // pas pendant un jeu, une voix de bravo ou un cadeau
   phaseAvant = phase; phase = "monsapin"; enPause = true; note("mon sapin ouvert");
-  if (camDebut) try { XR8.pause(); } catch (e) {}
+  // la caméra reste ouverte derrière (pas de nouvelle autorisation)
   const cadre = $("jeuCadre"), f = cadre.querySelector("iframe"); f.onload = null;
   f.src = "jeux/mon-sapin.html?v=1&t=" + Date.now(); cadre.hidden = false; $("fermerJeu").hidden = true;
 }
 window.fermerMonSapin = () => {
   if (phase !== "monsapin") return;
   const cadre = $("jeuCadre"); cadre.hidden = true; cadre.querySelector("iframe").src = "about:blank"; $("fermerJeu").hidden = false;
-  if (camDebut) try { XR8.resume(); } catch (e) {}
+
   derniereImage = performance.now(); setTimeout(() => { enPause = false; }, 4000);
   phase = phaseAvant; note("mon sapin fermé");
 };

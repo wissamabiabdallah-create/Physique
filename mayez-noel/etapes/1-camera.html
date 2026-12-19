@@ -56,7 +56,7 @@ const $ = id => document.getElementById(id), v = $("v");
 const PRENOM_VOIX = "Mâyèze";   // prononciation choisie (n° 2)
 let flux = null, debut = 0, arret = null, dernierT = -1, figeDepuis = 0, images = 0, imagesAvant = 0, journal = [], micro = "?", relances = 0, pauses = 0;
 const t = () => debut ? ((performance.now() - debut) / 1000).toFixed(1) : "0.0";
-const note = ev => { journal.push(t() + " s : " + ev); if (journal.length > 9) journal.splice(3, 1); };
+const note = ev => { journal.push(t() + " s : " + ev); if (journal.length > 12) journal.splice(3, 1); };
 function arreter(raison) { if (arret) return; arret = { s: t(), raison }; note("ARRÊT : " + raison); }
 
 // ---------- son ----------
@@ -64,7 +64,8 @@ let ctx = null;
 function debloquerSon() {               // doit se faire pendant le toucher
   try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) {}
   if ("speechSynthesis" in window) {
-    const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "fr-FR";
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance("Bonjour"); u.volume = 0; u.rate = 2; u.lang = "fr-FR";   // un vrai mot, muet : une phrase vide peut bloquer la voix de l'iPhone
     speechSynthesis.speak(u);
   }
 }
@@ -74,16 +75,26 @@ function choisirVoix() {
   voixFr = vs.find(x => /^fr[-_]FR/i.test(x.lang) && /Amélie|Thomas|Audrey|Marie/i.test(x.name)) || vs.find(x => /^fr[-_]FR/i.test(x.lang)) || vs.find(x => /^fr/i.test(x.lang)) || null;
 }
 if ("speechSynthesis" in window) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; }
-function dire(texte) {
+let parle = false;     // vrai seulement quand une de nos phrases est en train d'être dite
+function dire(texte, essai = 0) {
   return new Promise(res => {
     if (!("speechSynthesis" in window)) { note("pas de voix sur ce navigateur"); return res(); }
+    let fini = false, demarre = false; const finir = () => { if (!fini) { fini = true; res(); } };
+    note("voix demandée" + (essai ? " (2e essai)" : ""));
+    if (!parle) speechSynthesis.cancel();      // vide une file bloquée, sans couper une vraie phrase
+    speechSynthesis.resume();
     const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.95; u.pitch = 1.1;
-    let fini = false; const finir = () => { if (!fini) { fini = true; res(); } };
-    u.onstart = () => note("voix : début");
-    u.onend = () => { note("voix : fin"); finir(); };
-    u.onerror = e => { note("voix : erreur " + (e.error || "")); finir(); };
-    speechSynthesis.resume(); speechSynthesis.speak(u);
-    setTimeout(finir, 9000);
+    u.onstart = () => { demarre = true; parle = true; note("voix : début"); };
+    u.onend = () => { parle = false; if (!fini) note("voix : fin"); finir(); };
+    u.onerror = e => { parle = false; if (!fini) note("voix : erreur " + (e.error || "")); finir(); };
+    speechSynthesis.speak(u);
+    setTimeout(() => {                         // la voix n'a pas démarré : on vide et on réessaie une fois
+      if (demarre || fini) return;
+      fini = true;
+      if (essai < 1) { speechSynthesis.cancel(); dire(texte, essai + 1).then(res); }
+      else { note("voix : ne démarre pas"); res(); }
+    }, 1500);
+    setTimeout(finir, 12000);
   });
 }
 function cloche() {

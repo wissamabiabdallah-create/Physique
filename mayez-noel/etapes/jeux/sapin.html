@@ -133,7 +133,7 @@ let etape = -1, joue = false, temps = 0, avant = performance.now(), tenu = null,
 const attendu = () => ORDRE[etape];
 async function suivante() {
   etape++;
-  if (etape >= ORDRE.length) { fin = true; lumieres = 0.01; Son.arreterMusique(); await pause(400); await victoire({ phrase: "sapin_fin", emoji: "🎄" }); return; }
+  if (etape >= ORDRE.length) { fin = true; lumieres = 0.01; Son.arreterMusique(); await pause(400); await victoire({ phrase: "sapin_fin", emoji: "🎄" }); if (COLLECTION) versCadeau(); return; }
   if (attendu() === "boules") pieces.filter(p => p.type === "boule").forEach(p => p.cache = false);
   if (attendu() === "etoile") pieces.find(p => p.type === "etoile").cache = false;
   placerPieces();   // pas de consigne : le contour et le morceau qui brille le guident ; la voix ne parle que s'il se trompe
@@ -229,6 +229,8 @@ creerPieces(); taille(); addEventListener("resize", taille);
 requestAnimationFrame(boucle);
 
 if (COLLECTION) Son.charger(["sapin_collection"]);
+// après le sapin décoré : un bouton vers le cadeau (le bouton Rejouer reste en dessous)
+function versCadeau() { const b = document.createElement("button"); b.id = "versCadeau"; b.textContent = "🎁 Ouvrir mon cadeau"; b.style.cssText = "position:fixed;z-index:60;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 30px);transform:translateX(-50%);white-space:nowrap;padding:18px 30px;border:none;border-radius:26px;background:#e53935;color:#fff;font-size:24px;font-weight:bold;box-shadow:0 6px 0 #9e1f1c"; b.onclick = () => { location.href = "cadeau.html?v=1"; }; document.body.appendChild(b); }
 accueil(COLLECTION ? {
   titre: "Décore ton sapin", emoji: "🎄",
   texte: "Mets sur ton sapin tout ce que tu as ramassé pendant la chasse.",

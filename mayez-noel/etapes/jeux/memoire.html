@@ -14,7 +14,7 @@
 <script src="dessins.js"></script>
 <script>
 "use strict";
-versionJeu("v1");
+versionJeu("v2");
 /* Jeu de mémoire : 6 cartes (renne, bonhomme de neige, cadeau), puis 8 cartes (avec le sapin).
    Mayez retourne deux cartes ; la voix dit ce qu'il y a dessus ; une paire brille et reste retournée. */
 const IMAGES = ["renne", "bonhomme", "cadeau", "sapin"];
@@ -28,7 +28,15 @@ let cartes = [], tour = 0, ouvertes = [], bloque = false, joue = false, temps = 
 const flocons = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2, v: 0.02 + Math.random() * 0.04 }));
 function melanger(l) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
 function nouvellePartie() {
-  const n = tour === 0 ? 3 : 4, imgs = melanger([...IMAGES.slice(0, n), ...IMAGES.slice(0, n)]);
+  // les cartes sont mélangées à chaque partie, et jamais dans le même ordre que la dernière fois
+  const n = tour === 0 ? 3 : 4, cle = "mayez-memoire-" + n; let imgs, avant = "";
+  try { avant = localStorage.getItem(cle) || ""; } catch (e) {}
+  for (let essai = 0; essai < 20; essai++) {
+    imgs = melanger([...IMAGES.slice(0, n), ...IMAGES.slice(0, n)]);
+    // ni le même ordre, ni deux cartes pareilles collées l'une à l'autre sur une ligne
+    if (imgs.join() !== avant && !imgs.some((m, i) => i % 2 === 0 && imgs[i + 1] === m)) break;
+  }
+  try { localStorage.setItem(cle, imgs.join()); } catch (e) {}
   cartes = imgs.map((img, i) => ({ img, i, face: 0, vise: 0, trouvee: false, eclat: 0, apparait: 0 }));
   ouvertes = []; trouvees = 0; disposer();
 }

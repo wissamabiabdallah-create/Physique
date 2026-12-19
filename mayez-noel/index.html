@@ -513,8 +513,8 @@ const Vue = {
     const m = Math.hypot(a.x, a.y, a.z);
     this.filtre = this.filtre * 0.92 + m * 0.08;
     const d = m - this.filtre, t = performance.now();
-    if (d > 1.6) { this.monte = true; this.maxLocal = Math.max(this.maxLocal, d); }
-    else if (this.monte && d < 0.4) {
+    if (d > 1.0) { this.monte = true; this.maxLocal = Math.max(this.maxLocal, d); }
+    else if (this.monte && d < 0.3) {
       this.monte = false;
       if (t - this.dernierPic > 300 && this.maxLocal < 12) { this.pas++; this.dernierPic = t; Marche.dernierPas = t; Jeu.surPas(); }
       this.maxLocal = 0;
@@ -701,7 +701,7 @@ const Jeu = {
     if (this.etat === "marche") {
       // un nouveau sapin après quelques pas (ou si la détection ne marche pas, après un moment)
       // au moins 12 secondes entre deux sapins, et jamais pendant qu'une surprise est à l'écran
-      const assez = capteur ? (this.pasEtat >= 15 || this.marcheEtat > 9 || this.tEtat > 40) : this.tEtat > 12;
+      const assez = capteur ? (this.pasEtat >= 10 || this.marcheEtat > 6 || this.tEtat > 18) : this.tEtat > 12;
       if (assez && this.tEtat > 12 && !Bonus.actuel) this.nouvelleCible();
     }
     if (this.etat === "chercher" && this.cible) {
@@ -719,7 +719,7 @@ const Jeu = {
           // il ne bouge pas : on lui rappelle de marcher
           if (this.t - this.immobileDepuis > 4 && this.t - this.dernierImmobile > 8) { this.dernierImmobile = this.t; Voix.dire(unDe(THEME.voix.immobile)); }
           // secours si les capteurs et la caméra ne voient rien depuis longtemps
-          if (this.t - this.immobileDepuis > 30) this.rapprocher(dt * 0.03);
+          if (this.t - this.immobileDepuis > 6) this.rapprocher(dt * 0.05);
         }
       } else if (!bouge) { /* rien */ } else this.immobileDepuis = this.t;
       if (!visible && this.t - this.dernierIndice > 8) { this.dernierIndice = this.t; Voix.dire(unDe(THEME.voix.tourne)); }

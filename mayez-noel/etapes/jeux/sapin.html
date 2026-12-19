@@ -13,23 +13,23 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
-versionJeu("v2");
-/* Construis le sapin : Mayez glisse le tronc, puis les branches (la plus petite, la moyenne, la plus grande),
-   puis les boules, puis l'étoile. Le contour du sapin montre où va chaque morceau. Tout est dessiné en formes. */
-Son.charger(["sapin_intro", "sapin_tronc", "sapin_petite", "sapin_moyenne", "sapin_grande", "sapin_boules", "sapin_etoile", "sapin_fin", "sapin_non", "sapin_place", "bravo", "super"]);
+versionJeu("v3");
+/* Construis le sapin : Mayez glisse le tronc, puis les branches de la plus grande (en bas) à la plus petite (en haut),
+   puis les boules, puis l'étoile. Le contour montre où va chaque morceau. La voix ne parle que s'il se trompe.
+   Dans le panier, les trois branches gardent leurs vraies tailles (même échelle). Tout est dessiné en formes. */
+Son.charger(["sapin_intro", "sapin_tronc", "sapin_petite", "sapin_moyenne", "sapin_grande", "sapin_boules", "sapin_etoile", "sapin_fin", "sapin_place", "bravo", "super"]);
 const c = $("scene"), x = c.getContext("2d");
 let W = 0, H = 0, R = 1, U = 1, CX = 0, BASE = 0;
-function taille() { R = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * R; c.height = H * R; x.setTransform(R, 0, 0, R, 0, 0); U = Math.min(W / 100, H / 170); CX = W / 2; BASE = H * 0.62; placerPieces(); }
+function taille() { R = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * R; c.height = H * R; x.setTransform(R, 0, 0, R, 0, 0); U = Math.min(W / 100, H / 170); CX = W / 2; BASE = H * 0.62; echelleBranches(); placerPieces(); }
 
 /* ---------- les morceaux : forme, place dans le sapin, place de départ dans le panier ---------- */
-const ETAGES = { grande: { l: 36, h: 22, y: 9 }, moyenne: { l: 28, h: 20, y: 23 }, petite: { l: 19, h: 18, y: 36 } };   // en unités, y = hauteur du bas de l'étage
+const ETAGES = { grande: { l: 40, h: 22, y: 9 }, moyenne: { l: 26, h: 17, y: 23 }, petite: { l: 14, h: 14, y: 38 } };   // en unités, y = hauteur du bas de l'étage
 const COULEURS_BOULES = ["#e53935", "#1e88e5", "#ffd54a", "#8e24aa", "#ffffff", "#fb8c00"];
 let pieces = [];
 function creerPieces() {
   pieces = [
-    { id: "tronc", type: "tronc" },
-    { id: "grande", type: "etage" }, { id: "petite", type: "etage" }, { id: "moyenne", type: "etage" },
-    ...COULEURS_BOULES.map((col, i) => ({ id: "boule" + i, type: "boule", col })),
+    { id: "petite", type: "etage" }, { id: "grande", type: "etage" }, { id: "tronc", type: "tronc" }, { id: "moyenne", type: "etage" },
+        ...COULEURS_BOULES.map((col, i) => ({ id: "boule" + i, type: "boule", col })),
     { id: "etoile", type: "etoile" }
   ];
   pieces.forEach(p => { p.pose = false; p.cache = p.type === "boule" || p.type === "etoile"; });
@@ -45,9 +45,16 @@ function cible(p) {
 function placerPieces() {
   const libres = pieces.filter(p => !p.pose && !p.cache && !p.tient);
   const y0 = H - Math.max(70, H * 0.13);
-  libres.forEach((p, i) => { p.panier = { x: W * (i + 1) / (libres.length + 1), y: y0 }; if (!p.tient) { p.x = p.panier.x; p.y = p.panier.y; } });
+  // chaque morceau prend la place de sa largeur, les branches à une même échelle pour qu'on voie la différence
+  const ecart = 10, larg = libres.map(p => largeurPanier(p)), total = larg.reduce((a, b) => a + b, 0) + ecart * (libres.length - 1);
+  let xg = (W - total) / 2;
+  libres.forEach((p, i) => { p.panier = { x: xg + larg[i] / 2, y: y0 }; xg += larg[i] + ecart; if (!p.tient) { p.x = p.panier.x; p.y = p.panier.y; } });
 }
-function echellePanier(p) { return p.pose ? 1 : (p.type === "etage" ? Math.min(0.55, (W / (pieces.filter(q => !q.pose && !q.cache).length + 1)) / (ETAGES[p.id].l * 2 * U) * 0.95) : p.type === "tronc" ? 0.8 : 1); }
+// une seule échelle pour les trois branches dans le panier : la grande reste grande, la petite reste petite
+let KP = 0.4;
+function echelleBranches() { const somme = ["grande", "moyenne", "petite"].reduce((a, id) => a + ETAGES[id].l * 2 * U, 0); KP = Math.min(0.5, (W * 0.97 - 16 * U * 0.8 - 10 * 3) / somme); }
+function largeurPanier(p) { return p.type === "etage" ? ETAGES[p.id].l * 2 * U * KP : p.type === "tronc" ? 16 * U * 0.8 : 9 * U; }
+function echellePanier(p) { return p.pose ? 1 : (p.type === "etage" ? KP : p.type === "tronc" ? 0.8 : 1); }
 
 /* ---------- dessin ---------- */
 const flocons = Array.from({ length: 50 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 1.8, v: 0.03 + Math.random() * 0.04 }));
@@ -105,7 +112,7 @@ function dessinPiece(p, t) {
 }
 
 /* ---------- déroulé ---------- */
-const ORDRE = ["tronc", "petite", "moyenne", "grande", "boules", "etoile"];
+const ORDRE = ["tronc", "grande", "moyenne", "petite", "boules", "etoile"];
 const VOIX_ETAPE = { tronc: "sapin_tronc", petite: "sapin_petite", moyenne: "sapin_moyenne", grande: "sapin_grande", boules: "sapin_boules", etoile: "sapin_etoile" };
 let etape = -1, joue = false, temps = 0, avant = performance.now(), tenu = null, fin = false, lumieres = 0;
 const attendu = () => ORDRE[etape];
@@ -114,8 +121,7 @@ async function suivante() {
   if (etape >= ORDRE.length) { fin = true; lumieres = 0.01; Son.arreterMusique(); await pause(400); await victoire({ phrase: "sapin_fin", emoji: "🎄" }); return; }
   if (attendu() === "boules") pieces.filter(p => p.type === "boule").forEach(p => p.cache = false);
   if (attendu() === "etoile") pieces.find(p => p.type === "etoile").cache = false;
-  placerPieces();
-  await Son.dire(VOIX_ETAPE[attendu()]);
+  placerPieces();   // pas de consigne : le contour et le morceau qui brille le guident ; la voix ne parle que s'il se trompe
 }
 // où les boules peuvent aller : sur le vert du sapin
 function surLeSapin(px, py) {
@@ -141,14 +147,14 @@ addEventListener("pointerup", async () => {
   const bonType = p.type === "boule" ? attendu() === "boules" : p.id === attendu() || (p.type === "etoile" && attendu() === "etoile");
   if (p.type === "boule") {
     if (bonType && surLeSapin(p.x, p.y)) { p.pose = true; Son.clochette(pieces.filter(q => q.type === "boule" && q.pose).length); Fete.eclat(p.x, p.y, 10, [p.col, "#fff"]); placerPieces(); if (pieces.filter(q => q.type === "boule").every(q => q.pose)) { await Son.dire("bravo"); suivante(); } }
-    else { placerPieces(); Son.rate(); }
+    else { placerPieces(); Son.rate(); if (bonType) Son.dire("sapin_boules"); }
     return;
   }
+  if (p.panier && Math.hypot(p.x - p.panier.x, p.y - p.panier.y) < 25) { placerPieces(); return; }   // juste touché, pas déplacé : rien à dire
   const t = cible(p), pres = t && Math.hypot(p.x - t.x, p.y - t.y) < Math.max(50, 14 * U);
   if (bonType && pres) { p.pose = true; p.x = t.x; p.y = t.y; Son.magie(); Fete.eclat(t.x, t.y, 24); placerPieces(); await Son.dire(unDe(["bravo", "super"])); suivante(); }
-  else if (!bonType && pres) { Son.rate(); placerPieces(); Son.dire("sapin_non"); }
-  else if (bonType) { Son.rate(); placerPieces(); Son.dire("sapin_place"); }
-  else placerPieces();
+  else if (!bonType) { Son.rate(); placerPieces(); Son.dire(VOIX_ETAPE[attendu()]); }   // mauvais morceau : on dit lequel il faut
+  else { Son.rate(); placerPieces(); Son.dire("sapin_place"); }                         // bon morceau, mauvaise place
 });
 
 function boucle(n) {
@@ -187,7 +193,7 @@ requestAnimationFrame(boucle);
 
 accueil({
   titre: "Construis le sapin", emoji: "🎄",
-  texte: "Glisse le tronc, puis les branches, puis les boules et l'étoile. Le sapin va devenir magnifique !",
+  texte: "Glisse les morceaux du sapin à leur place avec ton doigt.",
   demarrer: async () => { Son.musique(); await Son.dire("sapin_intro"); joue = true; suivante(); }
 });
 </script>

@@ -420,10 +420,14 @@ const Voix = {
   chargerNom() {},
   // le prénom tel que la voix du téléphone doit le lire
   nomParle() { return THEME.prenomVoix; },
+  // après le micro, l'iPhone peut garder le son en mode « appel » (très bas ou muet) : on remet le haut-parleur
+  hautParleur() { try { if (navigator.audioSession && !(typeof Ecoute !== "undefined" && Ecoute.rec)) navigator.audioSession.type = "playback"; } catch (e) {} },
   // une seule phrase, sans prénom
   parler(texte, lang = "fr", opts = {}) {
     return new Promise(res => {
       if (!texte.trim()) { res(); return; }
+      this.hautParleur();
+      if (this.ok && speechSynthesis.paused) speechSynthesis.resume();
       const secours = setTimeout(res, 1200 + texte.length * 85);
       if (!this.ok) return;
       const u = new SpeechSynthesisUtterance(texte);
@@ -996,7 +1000,7 @@ const Ecoute = {
       const r = new this.Classe(); this.rec = r;
       r.lang = lang; r.interimResults = true; r.continuous = true; r.maxAlternatives = 3;
       let tout = "", fini = false, minuteur = null;
-      const finir = v => { if (fini) return; fini = true; clearTimeout(minuteur); if (this.rec === r) this.arreter(); res(v); };
+      const finir = v => { if (fini) return; fini = true; clearTimeout(minuteur); if (this.rec === r) this.arreter(); Voix.hautParleur(); res(v); };
       r.onresult = e => {
         let t = "", aff = "";
         for (let i = 0; i < e.results.length; i++) { aff += " " + e.results[i][0].transcript; for (let j = 0; j < e.results[i].length; j++) t += " | " + e.results[i][j].transcript; }
@@ -1005,6 +1009,7 @@ const Ecoute = {
       r.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { this.refuse = true; finir(null); } else finir(tout); };
       r.onend = () => finir(tout);
       minuteur = setTimeout(() => finir(tout), dureeMax);
+      try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; } catch (e) {}
       try { r.start(); } catch (e) { finir(null); }
     });
   }
@@ -1645,7 +1650,7 @@ function autorisationFaite() { $("autoriser").classList.add("fait"); $("jouer").
 function demanderReconnaissance() {
   return new Promise(res => {
     if (!Ecoute.Classe) return res();
-    let r; const fin = () => { clearTimeout(t); try { r.abort(); } catch (e) {} res(); };
+    let r; const fin = () => { clearTimeout(t); try { r.abort(); } catch (e) {} setTimeout(res, 400); };
     const t = setTimeout(fin, 8000);
     try { r = new Ecoute.Classe(); r.lang = "fr-FR"; r.onstart = fin; r.onerror = fin; r.onend = fin; r.start(); } catch (e) { fin(); }
   });
@@ -1658,8 +1663,8 @@ $("autoriser").onclick = async () => {
   try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") demandes.push(DeviceMotionEvent.requestPermission().catch(() => {})); } catch (e) {}
   await Promise.all(demandes);
   // le micro d'abord (on l'éteint tout de suite : rien n'est enregistré), puis la reconnaissance vocale, puis la caméra
-  try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); } catch (e) { diag("micro " + (e && e.name)); }
-  await demanderReconnaissance();
+  await demanderReconnaissance(); // demande le micro et la reconnaissance vocale
+  Voix.hautParleur();
   const ok = await ouvrirCamera();
   b.disabled = false;
   if (!ok) { montrerAideCamera(camErreur, "accueil"); return; }

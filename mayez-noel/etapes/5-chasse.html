@@ -78,7 +78,7 @@ const note = ev => { journal.push(t() + " s : " + ev); if (journal.length > 9) j
 
 /* ---------- son et voix (fichiers joués comme la cloche : c'est ce qui marche sur l'iPhone) ---------- */
 let ctx = null;
-const VOIX = ["bonjour", "parti", "recommence", "chasse_debut", "chasse_cache", "chasse_gauche", "chasse_droite", "chasse_derriere", "chasse_trouve", "chasse_trouve2", "chasse_marche"], fichiers = {}, tampons = {};
+const VOIX = ["bonjour", "parti", "recommence", "chasse_debut", "chasse_cache", "chasse_gauche", "chasse_droite", "chasse_derriere", "chasse_trouve", "chasse_trouve2", "chasse_marche", "chasse_touche"], fichiers = {}, tampons = {};
 for (const k of VOIX) fichiers[k] = fetch("voix/" + k + ".mp3").then(r => r.arrayBuffer()).catch(() => null);
 function debloquerSon() {
   try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) { return; }
@@ -127,9 +127,36 @@ function autoriserMicro() {
 let scene, camera, renderer, sol, sapin = null, horloge = 0, pret = false, suivi = "";
 let images = 0, derniereImage = 0, camDebut = 0, coupures = 0;
 // la chasse : un sapin caché apparaît à gauche ou à droite après environ 30 s de marche ; on le trouve en le regardant
-let chasse = false, trouves = 0, tempsMarche = 0, tempsAttente = 0, vitesse = 0, dActuelle = 0, aLEcran = false, vuDepuis = 0;
-let phase = "", derniereAide = 0, cote = "", dejaPoses = [], camAvant = null;
-const MARCHE_PAR_SAPIN = 30, ATTENTE_MAX = 50, PREMIER = 8;   // en secondes
+let chasse = false, trouves = 0, tempsMarche = 0, dActuelle = 0, aLEcran = false, vuDepuis = 0;
+let phase = "", derniereAide = 0, cote = "", disparait = 0;
+const MARCHE_PAR_SAPIN = 30, PREMIER = 5;   // secondes de marche avant chaque sapin (le premier vient vite)
+
+/* ---------- les pas : comme le podomètre de l'iPhone, d'après les secousses du téléphone ---------- */
+// Safari ne donne pas le compteur de pas de l'iPhone : on compte les pas nous-mêmes avec l'accéléromètre.
+// À chaque pas, la force ressentie par le téléphone monte puis redescend. On compte un pas quand ce pic est net,
+// et on ne dit « il marche » que si les pas se suivent à un rythme de marche (entre 0,3 et 1,1 s), au moins 3 de suite.
+let pas = 0, rapide = 9.8, fond = 9.8, enHaut = false, picT = 0, picMax = 0, dernierPas = 0, pasRecents = [], marcheEnCours = false, tMotion = 0;
+const SEUIL_PIC = 1.1, SEUIL_BAS = 0.3;
+addEventListener("devicemotion", e => {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  const n = performance.now() / 1000, a = Math.hypot(g.x, g.y, g.z); tMotion = n;
+  rapide += (a - rapide) * 0.35; fond += (a - fond) * 0.02;
+  const d = rapide - fond;
+  if (!enHaut && d > SEUIL_PIC) { enHaut = true; picT = n; picMax = d; }
+  else if (enHaut) {
+    if (d > picMax) { picMax = d; picT = n; }
+    if (d < SEUIL_BAS) {
+      enHaut = false;
+      const ecart = picT - dernierPas;
+      if (picMax < 9 && ecart > 0.3) {                       // un vrai pas (pas une grosse secousse, pas un rebond)
+        if (ecart < 1.1) { pasRecents.push(picT); pas++; } else pasRecents = [picT];
+        dernierPas = picT;
+      }
+    }
+  }
+  pasRecents = pasRecents.filter(t => n - t < 3);
+  marcheEnCours = pasRecents.length >= 3 && n - dernierPas < 1.2;
+});
 const raycaster = new THREE.Raycaster();
 
 // le beau sapin (sapin3d.js) : 1 unité de haut, agrandi à la pose
@@ -206,20 +233,38 @@ function suivreSapin(dt) {
 async function trouve() {
   phase = "trouve"; trouves++; $("compteur").textContent = "🎄 " + trouves; $("compteur").hidden = false;
   note("sapin trouvé n° " + trouves); magie(); bandeau("🎉 Bravo ! Tu as trouvé un sapin !");
-  dejaPoses.push(sapin); if (dejaPoses.length > 4) { const vieux = dejaPoses.shift(); jeter(vieux); }   // les derniers sapins restent à leur place
   await dire(trouves === 1 ? "chasse_trouve" : "chasse_trouve2");
-  await new Promise(r => setTimeout(r, 800));
-  sapin = null; phase = "marche"; tempsMarche = 0; tempsAttente = 0;
+  if (phase !== "trouve") return;
+  phase = "toucher"; bandeau("👆 Touche le sapin !"); dire("chasse_touche");   // (plus tard : le petit jeu du sapin vient ici)
+}
+// il touche le sapin : le sapin disparaît dans des étincelles, et la marche reprend
+const vBoite = new THREE.Box3(), vCoin = new THREE.Vector3();
+function toucheLeSapin(px, py) {
+  vBoite.setFromObject(sapin);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < 8; i++) {
+    vCoin.set(i & 1 ? vBoite.max.x : vBoite.min.x, i & 2 ? vBoite.max.y : vBoite.min.y, i & 4 ? vBoite.max.z : vBoite.min.z).project(camera);
+    const sx = (vCoin.x + 1) / 2 * innerWidth, sy = (1 - vCoin.y) / 2 * innerHeight;
+    x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+  }
+  return px > x0 - 50 && px < x1 + 50 && py > y0 - 50 && py < y1 + 50;
+}
+addEventListener("pointerdown", e => {
+  if (phase !== "toucher" || !sapin || e.target.closest("button")) return;
+  if (!toucheLeSapin(e.clientX, e.clientY)) return;
+  phase = "disparait"; disparait = 0; note("sapin touché, il disparaît");
+  [1568, 1175, 880, 659, 523].forEach((f, i) => noteSon(f, 0.35, i * 0.07, "triangle", 0.07));
+});
+function finDisparition() {
+  jeter(sapin); sapin = null; phase = "marche"; tempsMarche = 0;
   bandeau("🚶 Marche dans la maison, un autre sapin va se cacher"); dire("chasse_marche");
 }
 // est-ce qu'il marche ? on regarde de combien le téléphone avance (moyenne sur une seconde environ)
+// le minuteur de marche n'avance que pendant qu'il marche (les pas), et s'arrête dès qu'il s'arrête
 function mesurerMarche(dt) {
-  if (!camAvant) { camAvant = camera.position.clone(); return; }
-  const d = Math.hypot(camera.position.x - camAvant.x, camera.position.z - camAvant.z); camAvant.copy(camera.position);
-  const v = dt > 0 ? Math.min(3, d / dt) : 0; vitesse += (v - vitesse) * Math.min(1, dt * 1.5);
-  if (phase === "marche" || phase === "debut") { tempsAttente += dt; if (vitesse > 0.25) tempsMarche += dt; }
-  const besoin = phase === "debut" ? PREMIER : MARCHE_PAR_SAPIN;
-  if ((phase === "marche" || phase === "debut") && (tempsMarche >= besoin || tempsAttente >= (phase === "debut" ? PREMIER : ATTENTE_MAX)) && !sourceVoix) cacherSapin();
+  if (phase !== "marche" && phase !== "debut") return;
+  if (marcheEnCours) tempsMarche += dt;
+  if (tempsMarche >= (phase === "debut" ? PREMIER : MARCHE_PAR_SAPIN) && !sourceVoix) cacherSapin();
 }
 function bandeau(txt) { const b = $("bandeau"); b.textContent = txt; b.hidden = false; }
 function erreur(txt) { $("erreurTexte").innerHTML = txt; $("erreur").hidden = false; }
@@ -240,11 +285,12 @@ const moduleJeu = {
     if (etat !== suivi) { suivi = etat; note("suivi : " + etat); }
     horloge += dt;
     if (chasse) mesurerMarche(dt);
-    for (const s of dejaPoses) if (s !== sapin) s.userData.animer(dt);
     if (sapin) {
-      const a = Math.min(1, (horloge - sapin.userData.ne) / 1.1), e = a < 1 ? 1 - Math.pow(1 - a, 3) * Math.cos(a * Math.PI * 2.5) : 1;
+      const a = Math.min(1, (horloge - sapin.userData.ne) / 1.1);
+      let e = a < 1 ? 1 - Math.pow(1 - a, 3) * Math.cos(a * Math.PI * 2.5) : 1;
+      if (phase === "disparait") { disparait += dt / 0.6; e = Math.max(0, 1 - disparait) * (1 + 0.25 * Math.sin(disparait * Math.PI)); sapin.rotation.y += dt * 8; }
       sapin.scale.setScalar(Math.max(0.001, e) * sapin.userData.taille);
-      sapin.userData.animer(dt);
+      if (phase === "disparait" && disparait >= 1) finDisparition(); else sapin.userData.animer(dt);
     }
     suivreSapin(dt);
   },
@@ -287,15 +333,15 @@ $("autoriser").onclick = async () => {
 $("commencer").onclick = async () => {
   debloquerSon(); $("accueil").hidden = true; $("recommencer").hidden = false;
   bandeau("🚶 Marche dans la maison et cherche les sapins !");
-  chasse = true; phase = "debut"; tempsMarche = 0; tempsAttente = 0; note("Commencer touché");
+  chasse = true; phase = "debut"; tempsMarche = 0; note("Commencer touché");
   await dire("parti"); dire("chasse_debut");
 };
 $("recommencer").onclick = () => {
   debloquerSon();
-  if (sapin && !dejaPoses.includes(sapin)) jeter(sapin); sapin = null; for (const s of dejaPoses) jeter(s); dejaPoses = []; phase = "";
+  if (sapin) jeter(sapin); sapin = null; phase = "";
   trouves = 0; $("compteur").hidden = true; $("fleche").hidden = true;
   try { XR8.XrController.recenter(); } catch (e) {}
-  chasse = true; phase = "debut"; tempsMarche = 0; tempsAttente = 0; camAvant = null;
+  chasse = true; phase = "debut"; tempsMarche = 0;
   bandeau("🚶 Marche dans la maison et cherche les sapins !"); note("recommencer"); dire("recommence");
 };
 
@@ -306,7 +352,7 @@ setInterval(() => {
   else delete $("etat").dataset.coupe;
   const cam = camDebut ? "📷 " + Math.floor((n - camDebut) / 1000) + " s" + ($("etat").dataset.coupe ? " ARRÊTÉE" : "") : "📷 –";
   $("etat").textContent = cam + " · images : " + images + " · suivi : " + (suivi || "–") + " · micro : " + micro + " · coupures : " + coupures +
-    "\nchasse : " + (phase || "–") + " · trouvés : " + trouves + " · marche : " + tempsMarche.toFixed(0) + " s (vitesse " + vitesse.toFixed(2) + " u/s) · attente : " + tempsAttente.toFixed(0) + " s" +
+    "\nchasse : " + (phase || "–") + " · trouvés : " + trouves + " · pas : " + pas + " · " + (marcheEnCours ? "🚶 il marche" : "arrêté") + " · minuteur : " + tempsMarche.toFixed(0) + " / " + (phase === "debut" ? PREMIER : MARCHE_PAR_SAPIN) + " s" + (tMotion ? "" : " · capteur de mouvement : rien reçu") +
     (sapin ? "\nsapin caché à " + cote + " : à " + dActuelle.toFixed(1) + " u · à l'écran : " + (aLEcran ? "oui" : "non") : "") + "\n" + journal.join("\n");
 }, 500);
 </script>

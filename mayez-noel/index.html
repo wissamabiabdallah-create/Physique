@@ -25,6 +25,23 @@
   #autoriser{width:min(80vw,340px); padding:22px 18px; border-radius:30px; background:#fffdf6; color:#1b4332; font-size:54px; line-height:1.1; box-shadow:0 10px 0 #b9b2a0, 0 18px 36px rgba(0,0,0,.45); animation:respire 1.8s ease-in-out infinite}
   #autoriser small{display:block; font-size:22px; font-weight:bold; margin-top:8px}
   #autoriser.fait, #jouer.attend{display:none}
+  /* ----- nouveaux jeux ----- */
+  #defi.transparent{background:rgba(0,0,0,.12)}
+  .viseur{position:absolute; left:50%; top:50%; width:min(50vw,230px); height:min(50vw,230px); transform:translate(-50%,-50%); border:7px dashed #fff; border-radius:50%; box-shadow:0 0 0 4px rgba(0,0,0,.35), inset 0 0 0 4px rgba(0,0,0,.35)}
+  .couleurBut{position:absolute; left:50%; top:6px; transform:translateX(-50%); width:86px; height:86px; border-radius:50%; border:6px solid #fff; box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .btnVoila{position:absolute; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:112px; height:112px; border-radius:50%; background:#fffdf6; font-size:58px; box-shadow:0 8px 0 #b9b2a0, 0 12px 24px rgba(0,0,0,.4)}
+  .btnVoila:active{transform:translate(-50%,6px); box-shadow:0 2px 0 #b9b2a0}
+  .lutin{position:absolute; width:110px; height:110px; margin:-55px 0 0 -55px; font-size:86px; background:none; padding:0; animation:respire 1s ease-in-out infinite}
+  .lutin.attrape{animation:none; filter:drop-shadow(0 0 18px #ffd54a)}
+  .lutinFleche{position:absolute; top:42%; font-size:96px; display:none; animation:respire .8s ease-in-out infinite; pointer-events:none}
+  .lutinFleche.droite{right:4px} .lutinFleche.gauche{left:4px}
+  .champNeige{position:absolute; inset:0; touch-action:none; overflow:hidden}
+  .bdn{position:absolute; font-size:78px; transform:translate(-50%,-50%); pointer-events:none; filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
+  .boule{position:absolute; left:-22px; top:-22px; font-size:44px; pointer-events:none}
+  .traineauCiel{background:linear-gradient(#0d1b4c,#27407a 70%,#e8f1ff 70%,#fff); touch-action:none}
+  .traineau{position:absolute; bottom:7%; font-size:62px; transform:translateX(-50%); white-space:nowrap; pointer-events:none}
+  .cadeauTombe{position:absolute; font-size:54px; transform:translate(-50%,-50%); pointer-events:none}
+  #amiDanse{position:absolute; left:10px; bottom:max(90px,env(safe-area-inset-bottom)); font-size:96px; z-index:3; animation:respire .7s ease-in-out infinite; pointer-events:none}
   #scene{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:block}
   .ecran{position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
   .ecran.visible{display:flex}
@@ -1283,9 +1300,177 @@ const DEFIS = {
       }
       if (vivant(g)) { await Voix.dire(ANGLAIS[a.n] + "! Well done!", "en"); fin(); }
     })();
+  },
+  // 13. Chasse aux couleurs : trouver un objet de la bonne couleur et le montrer à la caméra
+  couleursCamera(fin) {
+    const g = genDefi, tours = 2; defiTransparent(true); $("defiIcone").textContent = "🎨"; progres(tours, 0);
+    const C = [["rouge", "Red", "#e53935", h => h < 18 || h > 335], ["bleu", "Blue", "#1e88e5", h => h > 190 && h < 255], ["vert", "Green", "#43a047", h => h > 75 && h < 170], ["jaune", "Yellow", "#fdd835", h => h > 40 && h < 70]];
+    const ordre = melanger(C); let tour = 0, occupe = false, rates = 0;
+    zone.innerHTML = '<div class="viseur"></div><div class="couleurBut"></div><button class="btnVoila" aria-label="C\'est ça">📸</button>';
+    const but = zone.querySelector(".couleurBut"), btn = zone.querySelector(".btnVoila");
+    const lancer = () => {
+      const c = ordre[tour]; but.style.background = c[2]; rates = 0;
+      direConsigne([["Trouve quelque chose de " + c[0] + " dans la maison ! Mets-le dans le rond, puis touche l'appareil photo."], ["Find something " + c[1].toLowerCase() + "!", "en"]]);
+    };
+    btn.onclick = async () => {
+      if (!vivant(g) || occupe) return; occupe = true;
+      const c = ordre[tour], part = lireCouleur(c[3]);
+      const ok = part === null || part > 0.22 || rates >= 3;
+      if (ok) {
+        Son.tada(); confettis(900);
+        await Voix.dire(part === null || part > 0.22 ? "Oui ! C'est " + c[0] + " ! En anglais :" : "Bravo, tu as bien cherché ! " + c[0] + " en anglais :");
+        await Voix.dire(c[1] + "!", "en");
+        tour++; progres(tours, tour); occupe = false;
+        if (!vivant(g)) return;
+        if (tour >= tours) fin(); else lancer();
+      } else {
+        rates++; Son.erreur(); secouer(but);
+        await Voix.dire(unDe(["Hmm, je ne vois pas de " + c[0] + ". Approche-le du rond !", "Ce n'est pas " + c[0] + ". Cherche encore !"]));
+        occupe = false;
+      }
+    };
+    lancer();
+  },
+  // 14. Le lutin qui se cache autour de lui : il tourne pour le trouver et le touche
+  lutin(fin) {
+    const g = genDefi, total = 3; defiTransparent(true); $("defiIcone").textContent = "🧝"; progres(total, 0);
+    zone.innerHTML = '<button class="lutin" aria-label="Lutin">🧝</button><div class="lutinFleche"></div>';
+    const el = zone.querySelector(".lutin"), fl = zone.querySelector(".lutinFleche"), capteur = Vue.mode === "capteur";
+    let pris = 0, dir = null, pos = null, dernierDit = performance.now(), saute = false;
+    const placer = devant => {
+      if (capteur) { const cap = Vue.cap() + (devant ? 0 : (Math.random() < 0.5 ? -1 : 1) * hasard(50, 110) * RAD), e = hasard(-12, 4) * RAD; dir = [Math.cos(e) * Math.sin(cap), Math.cos(e) * Math.cos(cap), Math.sin(e)]; }
+      else pos = [hasard(15, 85), hasard(20, 75)];
+    };
+    const boucle = () => {
+      if (!vivant(g)) return;
+      const zr = zone.getBoundingClientRect();
+      if (capteur && dir) {
+        const pr = projeter(dir), vis = pr.ok && pr.sx > 20 && pr.sx < W - 20 && pr.sy > zr.top && pr.sy < zr.bottom;
+        if (vis) { el.style.display = "block"; el.style.left = (pr.sx - zr.left) + "px"; el.style.top = (pr.sy - zr.top) + "px"; fl.style.display = "none"; }
+        else {
+          el.style.display = "none"; fl.style.display = "block"; const d = pr.x >= 0;
+          fl.textContent = d ? "👉" : "👈"; fl.className = "lutinFleche " + (d ? "droite" : "gauche");
+          if (!saute && performance.now() - dernierDit > 6000) { dernierDit = performance.now(); Voix.dire(d ? "Je suis à droite ! Tourne-toi !" : "Je suis à gauche ! Tourne-toi !"); }
+        }
+      } else if (pos) { el.style.display = "block"; el.style.left = pos[0] + "%"; el.style.top = pos[1] + "%"; fl.style.display = "none"; }
+      requestAnimationFrame(boucle);
+    };
+    el.onclick = async () => {
+      if (!vivant(g) || saute) return; saute = true;
+      pris++; progres(total, pris); Son.tada(); el.classList.add("attrape"); Voix.dire(ANGLAIS[pris] + "!", "en");
+      await pause(800); el.classList.remove("attrape");
+      if (!vivant(g)) return;
+      if (pris >= total) { await Voix.dire("Tu m'as attrapé trois fois ! Tu es trop fort, {p} !"); if (vivant(g)) fin(); return; }
+      placer(false); dernierDit = performance.now();
+      await Voix.dire(unDe(["Hi hi ! Je me cache !", "Attrape-moi si tu peux !", "Où suis-je ? Cherche-moi !"]));
+      saute = false;
+    };
+    placer(true); boucle();
+    direConsigne([["Un petit lutin se cache autour de toi ! Tourne-toi pour le trouver, et touche-le pour l'attraper !"], ["Catch the elf!", "en"]]);
+  },
+  // 15. Bataille de boules de neige : toucher les bonshommes de neige qui passent
+  bouleDeNeige(fin) {
+    const g = genDefi, total = 5; defiTransparent(true); $("defiIcone").textContent = "⛄"; progres(total, 0);
+    zone.innerHTML = '<div class="champNeige"></div>'; const champ = zone.querySelector(".champNeige");
+    let touches = 0, fini = false, avant = performance.now(); const bons = [];
+    const nouveau = () => {
+      const b = document.createElement("div"); b.className = "bdn"; b.textContent = "⛄"; champ.appendChild(b);
+      const v = hasard(10, 18) * (Math.random() < 0.5 ? 1 : -1);
+      bons.push({ el: b, x: v > 0 ? -8 : 108, y: hasard(18, 58), v, vie: true });
+    };
+    const boucle = t => {
+      if (!vivant(g)) return;
+      const dt = Math.min(0.05, (t - avant) / 1000); avant = t;
+      for (const o of bons) if (o.vie) { o.x += o.v * dt; o.el.style.left = o.x + "%"; o.el.style.top = o.y + "%"; if (o.x < -15 || o.x > 115) { o.vie = false; o.el.remove(); } }
+      if (!fini && bons.filter(o => o.vie).length < 2 && Math.random() < 0.03) nouveau();
+      requestAnimationFrame(boucle);
+    };
+    champ.onpointerup = e => {
+      if (!vivant(g) || fini) return;
+      const zr = champ.getBoundingClientRect(), tx = e.clientX, ty = e.clientY;
+      const b = document.createElement("div"); b.className = "boule"; b.textContent = "⚪"; champ.appendChild(b);
+      const x0 = zr.width / 2, y0 = zr.height - 30, x1 = tx - zr.left, y1 = ty - zr.top;
+      b.animate([{ transform: `translate(${x0}px,${y0}px) scale(1.5)` }, { transform: `translate(${x1}px,${y1}px) scale(.8)` }], { duration: 360, easing: "ease-out", fill: "forwards" });
+      Son.note(520, 0, .08, "triangle", .06);
+      setTimeout(() => {
+        b.remove(); if (!vivant(g) || fini) return;
+        const cible = bons.find(o => { if (!o.vie) return false; const r = o.el.getBoundingClientRect(); return tx > r.left - 30 && tx < r.right + 30 && ty > r.top - 30 && ty < r.bottom + 30; });
+        if (!cible) { Son.note(180, 0, .1, "sine", .05); return; }
+        cible.vie = false; cible.el.textContent = "💥"; setTimeout(() => cible.el.remove(), 500);
+        touches++; progres(total, touches); Son.tada(); Voix.dire(ANGLAIS[touches] + "!", "en");
+        if (touches >= total) { fini = true; setTimeout(() => Voix.dire("Bravo ! Tu as touché cinq bonshommes de neige !").then(() => { if (vivant(g)) fin(); }), 700); }
+      }, 370);
+    };
+    nouveau(); requestAnimationFrame(boucle);
+    direConsigne([["Bataille de boules de neige ! Touche les bonshommes de neige pour leur lancer une boule !"], ["Snowball fight!", "en"]]);
+  },
+  // 16. Le traîneau du Père Noël : pencher le téléphone (ou glisser le doigt) pour ramasser les cadeaux
+  traineau(fin) {
+    const g = genDefi, total = 8; defiTransparent(false); $("defiIcone").textContent = "🛷"; progres(total, 0);
+    zone.innerHTML = '<div class="ciel traineauCiel"><div class="traineau">🦌🛷</div></div>';
+    const ciel = zone.querySelector(".ciel"), tr = zone.querySelector(".traineau");
+    let x = 50, pente = 0, doigt = 0, pris = 0, fini = false, avant = performance.now(), prochain = 0; const cadeaux = [];
+    const surOr = e => { if (e.gamma != null) pente = e.gamma; };
+    window.addEventListener("deviceorientation", surOr);
+    ciel.onpointerdown = ciel.onpointermove = e => { if (e.type === "pointermove" && !e.buttons && e.pointerType === "mouse") return; const r = ciel.getBoundingClientRect(); x = Math.max(8, Math.min(92, (e.clientX - r.left) / r.width * 100)); doigt = performance.now(); };
+    const boucle = t => {
+      if (!vivant(g)) { window.removeEventListener("deviceorientation", surOr); return; }
+      const dt = Math.min(0.05, (t - avant) / 1000); avant = t;
+      if (t - doigt > 1500) x = Math.max(8, Math.min(92, x + Math.max(-35, Math.min(35, pente)) * 2.2 * dt));
+      tr.style.left = x + "%";
+      if (!fini && t > prochain) { prochain = t + hasard(900, 1400); const c = document.createElement("div"); c.className = "cadeauTombe"; c.textContent = unDe(["🎁", "🎁", "🎁", "⭐"]); ciel.appendChild(c); cadeaux.push({ el: c, x: hasard(10, 90), y: -5, v: hasard(18, 26), vie: true }); }
+      for (const c of cadeaux) if (c.vie) {
+        c.y += c.v * dt; c.el.style.left = c.x + "%"; c.el.style.top = c.y + "%";
+        if (c.y > 82 && c.y < 95 && Math.abs(c.x - x) < 12) {
+          c.vie = false; c.el.remove(); pris++; progres(total, pris); Son.monte(pris * 2); Voix.dire(ANGLAIS[pris] + "!", "en");
+          if (pris >= total && !fini) { fini = true; window.removeEventListener("deviceorientation", surOr); setTimeout(() => Voix.dire("Bravo {p} ! Le traîneau est plein de cadeaux !").then(() => { if (vivant(g)) fin(); }), 600); }
+        } else if (c.y > 105) { c.vie = false; c.el.remove(); }
+      }
+      requestAnimationFrame(boucle);
+    };
+    requestAnimationFrame(boucle);
+    direConsigne([["Aide le Père Noël ! Penche le téléphone à droite et à gauche pour ramasser les cadeaux avec le traîneau !"], ["Catch the presents!", "en"]]);
   }
 };
-const NOMS_DEFIS = { compter: "⭐ Compter", couleurs: "🎨 Couleurs", mots: "🔔 Mots", formes: "🔺 Formes", combien: "🍪 Combien", grandPetit: "📏 Grand / petit", suite: "🧩 Suite", intrus: "🔍 Intrus", trier: "🧺 Trier", lettre: "🔤 Lettre M", etoiles: "🌠 Étoiles", bouger: "🦘 Bouger" };
+const NOMS_DEFIS = { compter: "⭐ Compter", couleurs: "🎨 Couleurs", mots: "🔔 Mots", formes: "🔺 Formes", combien: "🍪 Combien", grandPetit: "📏 Grand / petit", suite: "🧩 Suite", intrus: "🔍 Intrus", trier: "🧺 Trier", lettre: "🔤 Lettre M", etoiles: "🌠 Étoiles", bouger: "🦘 Bouger", couleursCamera: "🎨 Chasse aux couleurs", lutin: "🧝 Lutin", bouleDeNeige: "⛄ Boules de neige", traineau: "🛷 Traîneau" };
+
+// fond du défi transparent : on voit la caméra derrière
+function defiTransparent(oui) { $("defi").classList.toggle("transparent", !!oui); }
+// part des pixels du centre de l'image qui ont la bonne couleur (lu une seule fois, quand il touche le bouton)
+function hsv(r, g, b) { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; let h = 0; if (d) { if (M === r) h = ((g - b) / d) % 6; else if (M === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, M ? d / M : 0, M]; }
+function lireCouleur(test) {
+  const v = $("video"); if (!camEnDirect(flux) || !v.videoWidth) return null;
+  try {
+    const c = lireCouleur.toile || (lireCouleur.toile = document.createElement("canvas")); c.width = 16; c.height = 16;
+    const x = c.getContext("2d", { willReadFrequently: true }), cote = Math.min(v.videoWidth, v.videoHeight) * 0.2;
+    x.drawImage(v, v.videoWidth / 2 - cote / 2, v.videoHeight / 2 - cote / 2, cote, cote, 0, 0, 16, 16);
+    const d = x.getImageData(0, 0, 16, 16).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) { const [h, sa, va] = hsv(d[i], d[i + 1], d[i + 2]); if (sa > 0.4 && va > 0.2 && test(h)) n++; }
+    return n / 256;
+  } catch (e) { return null; }
+}
+// fin du cadeau : le téléphone posé, Mayez imite la danse de son ami (caméra de devant)
+async function danseAvecAmi(g, A) {
+  await Voix.dire("Et maintenant, une danse ! Pose le téléphone debout, recule, et fais comme " + A.le + " !");
+  if (g !== genFete) return;
+  const gc = ++Corps.gen, avant = Jeu.etat; Jeu.etat = "corps"; fermerCamera();
+  montrer("corps"); $("corpsProgres").innerHTML = ""; $("corpsMsg").textContent = "⏳"; $("corpsJauge").style.setProperty("--p", 0); $("corpsPose").innerHTML = "";
+  let ami = $("amiDanse"); if (!ami) { ami = document.createElement("div"); ami.id = "amiDanse"; $("corps").appendChild(ami); } ami.textContent = A.e; ami.style.display = "block";
+  const [okCam, okMod] = await Promise.all([Corps.camera(), Corps.charger()]);
+  const fini = async message => { Corps.arreter(); Musique.arreter(); ami.style.display = "none"; cacher("corps"); if (Jeu.etat === "corps") Jeu.etat = avant; if (message && g === genFete) await Voix.dire(message); };
+  if (g !== genFete || gc !== Corps.gen) { ami.style.display = "none"; return; }
+  if (!okCam || !okMod) { await fini("Je n'arrive pas à te voir. Ce n'est pas grave, on a bien dansé !"); return; }
+  $("corpsMsg").textContent = ""; Corps.actif = true; boucleCorps(gc);
+  const liste = ["bras", "etoile", "danse"];
+  for (let i = 0; i < liste.length; i++) {
+    if (g !== genFete || gc !== Corps.gen) { ami.style.display = "none"; return; }
+    $("corpsProgres").innerHTML = liste.map((_, k) => '<span class="' + (k < i ? "fait" : "") + '"></span>').join("");
+    await Voix.dire(unDe(["Fais comme moi !", "Regarde, et fais pareil !", "À toi !"]));
+    await unDefiCorps(gc, liste[i]);
+  }
+  if (g !== genFete || gc !== Corps.gen) { ami.style.display = "none"; return; }
+  await fini("Quelle belle danse ! Reprends le téléphone !");
+}
 
 // défi « touche le bon » générique : consigne dite, indice qui clignote si besoin, puis on répète le mot au micro
 function choisirLeBon(fin, icone, tours, fabriquer) {
@@ -1331,10 +1516,15 @@ function lancerDefi() {
 }
 function lancerDefiNormal() {
   genDefi++; Ecoute.arreter();
-  if (!Jeu.ordreDefis.length) Jeu.ordreDefis = melanger(Object.keys(DEFIS));
+  if (!Jeu.ordreDefis.length) {
+    const nouveaux = ["couleursCamera", "lutin", "bouleDeNeige", "traineau"];
+    Jeu.ordreDefis = Jeu.dejaNouveaux ? melanger(Object.keys(DEFIS)) : melanger(nouveaux).concat(melanger(Object.keys(DEFIS).filter(k => !nouveaux.includes(k))));
+    Jeu.dejaNouveaux = true;
+  }
   const nom = Jeu.ordreDefis.shift(), g = genDefi;
   montrer("defi"); Voix.stop(); progres(0);
-  DEFIS[nom](() => { if (!vivant(g)) return; genDefi++; bravo().then(() => { cacher("defi"); Jeu.apresDefi(); }); });
+  defiTransparent(false);
+  DEFIS[nom](() => { if (!vivant(g)) return; genDefi++; bravo().then(() => { defiTransparent(false); cacher("defi"); Jeu.apresDefi(); }); });
 }
 async function bravo() {
   montrer("bravo"); Son.tada(); confettis(1500);
@@ -1446,6 +1636,8 @@ async function fete(g) {
   $("ami").classList.remove("danse");
   await aides[unDe(Object.keys(aides))]();
   if (g !== genFete) return;
+  await danseAvecAmi(g, A);
+  if (g !== genFete) return;
   // --- 3. au revoir ---
   animerAmi("coucou", 2000); confettis(2000); Son.tada();
   const [x, y] = centreAmi(); flotter("💖", x, y - 80, 6);
@@ -1499,7 +1691,7 @@ function attraperBallons(g) {
 $("feteFin").onclick = () => {
   genFete++; Musique.arreter(); cacher("fete");
   if (cadeauEssai) { Jeu.etat = "accueil"; majAccueil(); montrer("accueil"); return; }
-  majBarre(); Jeu.allerMarcher();
+  majBarre(); Jeu.allerMarcher(); demarrerCameraChasse();
 };
 
 /* ---------- confettis (au-dessus des écrans) ---------- */

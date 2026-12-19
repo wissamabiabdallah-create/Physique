@@ -29,11 +29,14 @@ const Son = {
     if (this.ctx.state !== "running") { try { await this.ctx.resume(); } catch (e) {} }
     const b = await this.tampon(k); if (!b) return;
     if (couper && this.voixEnCours) { try { this.voixEnCours.stop(); } catch (e) {} }
+    this.parle = (this.parle || 0) + 1;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); g.gain.value = 1.15;
     s.buffer = b; s.connect(g).connect(this.maitre); this.voixEnCours = s;
     const t = this.ctx.currentTime; this.musiqueGain.gain.cancelScheduledValues(t); this.musiqueGain.gain.setTargetAtTime(this.volMusique * 0.3, t, 0.08);
-    await new Promise(res => { s.onended = () => { if (this.voixEnCours === s) { this.voixEnCours = null; this.musiqueGain.gain.setTargetAtTime(this.volMusique, this.ctx.currentTime, 0.3); } res(); }; s.start(); });
+    await new Promise(res => { s.onended = () => { this.parle = Math.max(0, this.parle - 1); this.finParole = performance.now(); if (this.voixEnCours === s) { this.voixEnCours = null; this.musiqueGain.gain.setTargetAtTime(this.volMusique, this.ctx.currentTime, 0.3); } res(); }; s.start(); });
   },
+  // vrai pendant qu'une phrase est dite, et encore un petit moment après (pour laisser le temps de comprendre)
+  occupe(apres = 900) { return this.parle > 0 || performance.now() - (this.finParole || -1e9) < apres; },
   note(f, d, dt = 0, type = "sine", vol = 0.12, sortie) {
     if (!this.ctx) return; const a = this.ctx.currentTime + dt, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, a); g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(vol, a + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, a + d);
@@ -126,6 +129,7 @@ async function victoire({ phrase, emoji = "🏆" }) {
   $("rejouer").onclick = () => location.reload();
 }
 const $ = id => document.getElementById(id);
+function versionJeu(v) { const d = document.createElement("div"); d.textContent = v; d.style.cssText = "position:fixed;z-index:50;right:6px;top:max(4px,env(safe-area-inset-top));font:10px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.7);text-shadow:0 0 3px #000;pointer-events:none"; document.body.appendChild(d); }
 const hasard = (a, b) => a + Math.random() * (b - a);
 const unDe = l => l[Math.floor(Math.random() * l.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));

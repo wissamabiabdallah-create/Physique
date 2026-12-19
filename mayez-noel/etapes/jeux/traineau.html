@@ -15,6 +15,7 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
+versionJeu("v4");
 /* Le traîneau du Père Noël glisse sur la neige (on le voit de derrière). Il laisse deux traces.
    Les cadeaux sont posés sur la neige devant lui : il passe dessus, le cadeau saute dans le traîneau et s'empile.
    Tout est dessiné en formes : l'iPhone ne dessine pas les emojis dans une toile. */
@@ -176,7 +177,7 @@ function dessinerTraces(s) {
 }
 
 /* ---------- le jeu ---------- */
-let dernierLutin = -99, lutinsAnnonces = false, voleurs = [];
+let pauseVol = 0, dernierLutin = -99, lutinsAnnonces = false, voleurs = [];
 let objets = [], sauts = [], pris = 0, joue = false, fini = false, prochain = 0, temps = 0, avant = performance.now(), vitesse = 0.32;
 let gamma = null, zeroGamma = null, doigt = 0;
 addEventListener("deviceorientation", e => { if (e.gamma == null || !Number.isFinite(e.gamma)) return; gamma = gamma == null ? e.gamma : gamma * 0.8 + e.gamma * 0.2; });
@@ -189,7 +190,7 @@ const tailleTraineau = () => Math.min(W * 0.4, 210);
 
 function boucle(n) {
   const dt = Math.min(0.05, (n - avant) / 1000); avant = n; temps += dt;
-  const av = (joue ? vitesse : 0.08) * dt, s = tailleTraineau();
+  const calme = !joue || Son.occupe(), av = (joue ? (pauseVol > temps ? 0.06 : vitesse) : 0.08) * dt, s = tailleTraineau();
   decor(temps);
   if (joue && n - doigt > 1200 && gamma != null) {
     if (zeroGamma == null) zeroGamma = gamma;
@@ -203,7 +204,7 @@ function boucle(n) {
   traces.push({ voie: trn.voie, d: 1 }); traces = traces.filter(p => p.d < 1.45);
   for (const sp of sapins) { sp.d += av; if (sp.d > 1.45) { sp.d -= 1.45; sp.voie = 1.25 + Math.random() * 0.6; sp.h = 0.8 + Math.random() * 0.5; } }
   for (const p of paillettes) { p.d += av; if (p.d > 1.45) { p.d = 0; p.voie = (Math.random() * 2 - 1) * 1.3; } }
-  if (joue && !fini && temps > prochain) {
+  if (joue && !fini && temps > prochain && !calme && pauseVol < temps) {
     prochain = temps + hasard(1.6, 2.4);
     const lutinPossible = trn.pile.length >= 3 && !objets.some(o => o.lutin) && temps - dernierLutin > 5;
     if (lutinPossible && Math.random() < 0.4) {
@@ -253,7 +254,9 @@ async function vole(o) {
   voleurs.push({ voie: trn.voie + fuit * 0.25, d: 1.02, fuit, t: 0, cadeauVole: p.papier });
   // petit rire coquin
   [880, 1046, 784, 988, 698].forEach((f, i) => Son.note(f, 0.1, i * 0.09, "square", 0.035));
-  await pause(500); Son.dire(unDe(["lutin_pris", "lutin_pris2"]));
+  pauseVol = temps + 99;   // le monde ralentit pendant la phrase
+  await pause(500); await Son.dire(unDe(["lutin_pris", "lutin_pris2"]));
+  pauseVol = temps + 1.2; prochain = temps + 1.5;
 }
 async function attrape(o) {
   pris++; majCompteur();
@@ -268,7 +271,7 @@ accueil({
   titre: "Le traîneau du Père Noël", emoji: "🛷",
   texte: "Penche le téléphone à droite et à gauche pour passer sur les cadeaux. Tu peux aussi glisser le doigt.",
   besoin: { mouvement: true },
-  demarrer: async () => { Son.musique(); joue = true; prochain = temps + 1.5; zeroGamma = null; await Son.dire("traineau_intro"); }
+  demarrer: async () => { Son.musique(); zeroGamma = null; await Son.dire("traineau_intro"); await pause(600); joue = true; prochain = temps + 1.2; }
 });
 </script>
 </body>

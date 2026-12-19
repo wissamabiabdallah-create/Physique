@@ -24,10 +24,11 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
+versionJeu("v2");
 /* Un lutin se cache autour de Mayez, dans la vraie pièce (caméra de derrière).
    Il tourne le téléphone pour le trouver, puis le touche pour l'attraper. Trois fois.
    Sans capteurs ni caméra, le lutin apparaît à différents endroits de l'écran. */
-const TOTAL = 3, CHAMP_X = 18, CHAMP_Y = 30;   // ce que montre l'écran, en degrés, de chaque côté
+const TOTAL = 3, CHAMP_X = 20, CHAMP_Y = 32;   // ce que montre l'écran, en degrés, de chaque côté
 Son.charger(["lutin_intro", "lutin_cache", "lutin_cache2", "lutin_cache3", "lutin_droite", "lutin_gauche", "lutin_fin", ...NOMBRES]);
 const c = $("scene"), x = c.getContext("2d"), v = $("video");
 let W = 0, H = 0, R = 1;
@@ -47,18 +48,26 @@ async function ouvrirCamera() {
 }
 
 /* ---------- où regarde le téléphone ---------- */
-let cap = null, haut = null, cap0 = null, capteur = false;
-const enrouler = a => ((a + 540) % 360) - 180;
+let cap = null, haut = null, cap0 = null, capteur = false, dir = null;
+const enrouler = a => ((a + 540) % 360) - 180, RAD = Math.PI / 180;
+// direction où regarde la caméra de derrière, calculée avec les trois angles du téléphone
+// (le seul angle « alpha » saute quand le téléphone est tenu debout : c'est ce qui faisait bouger le lutin)
 addEventListener("deviceorientation", e => {
-  if (e.alpha == null || !Number.isFinite(e.alpha)) return;
+  if (e.alpha == null || !Number.isFinite(e.alpha) || !Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
   capteur = true;
-  const a = -e.alpha, b = (e.beta || 90) - 90;   // tourner à droite = cap qui augmente ; téléphone droit = 0
-  if (cap == null) { cap = a; haut = b; } else { cap += enrouler(a - cap) * 0.35; haut += (b - haut) * 0.35; }
+  const a = e.alpha * RAD, b = e.beta * RAD, g = e.gamma * RAD, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+  const v = [-ca * sg - sa * sb * cg, -sa * sg + ca * sb * cg, -cb * cg];
+  if (!dir) dir = v; else for (let i = 0; i < 3; i++) dir[i] += (v[i] - dir[i]) * 0.18;   // lissage
 });
+function majRegard() {
+  if (!dir) return;
+  const n = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+  cap = Math.atan2(dir[0], dir[1]) / RAD; haut = Math.asin(Math.max(-1, Math.min(1, dir[2] / n))) / RAD;
+}
 
 /* ---------- le lutin, dessiné en formes ---------- */
 function dessinerLutin(px, py, s, t, o) {
-  x.save(); x.translate(px, py + Math.sin(t * 3) * s * 0.03); x.scale(o.zoom, o.zoom);
+  x.save(); x.translate(px, py); x.scale(o.zoom, o.zoom);
   // halo magique
   const h = x.createRadialGradient(0, -s * 0.5, 0, 0, -s * 0.5, s * 0.95); h.addColorStop(0, "rgba(255,240,170,.55)"); h.addColorStop(1, "rgba(255,240,170,0)");
   x.fillStyle = h; x.beginPath(); x.arc(0, -s * 0.5, s * 0.95, 0, 7); x.fill();
@@ -95,7 +104,7 @@ function dessinerLutin(px, py, s, t, o) {
 }
 
 /* ---------- le jeu ---------- */
-let pris = 0, joue = false, lutin = null, temps = 0, avant = performance.now(), dernierDit = 0, saute = false;
+let haut0 = 0, pris = 0, joue = false, lutin = null, temps = 0, avant = performance.now(), dernierDit = 0, saute = false;
 function majCompteur() { $("compteur").innerHTML = Array.from({ length: TOTAL }, (_, i) => '<span class="' + (i < pris ? "plein" : "") + '">🧝</span>').join(""); }
 majCompteur();
 function cacher(devant) {
@@ -108,7 +117,7 @@ function cacher(devant) {
 function ouEst() {
   if (!lutin) return null;
   if (lutin.ecran) return { px: lutin.ecran[0] * W, py: lutin.ecran[1] * H, vu: true };
-  const dx = enrouler(lutin.yaw - (cap - (cap0 || 0))), dy = lutin.pitch - haut;
+  const dx = enrouler(lutin.yaw - (cap - (cap0 || 0))), dy = lutin.pitch - (haut - (haut0 || 0));
   return { px: W / 2 + dx / CHAMP_X * W / 2, py: H * 0.55 - dy / CHAMP_Y * H / 2, vu: Math.abs(dx) < CHAMP_X * 0.85 && Math.abs(dy) < CHAMP_Y * 0.9, dx };
 }
 c.addEventListener("pointerdown", async e => {
@@ -128,6 +137,7 @@ function boucle(n) {
   const dt = Math.min(0.05, (n - avant) / 1000); avant = n; temps += dt;
   x.clearRect(0, 0, W, H);
   if (!flux) { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1b2a4a"); g.addColorStop(1, "#3d5a8a"); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  majRegard();
   const p = ouEst(), f = $("fleche");
   if (lutin && p) {
     lutin.age += dt;
@@ -150,7 +160,7 @@ accueil({
   demarrer: async () => {
     await ouvrirCamera();
     await pause(400);
-    cap0 = cap; Son.musique(); joue = true; cacher(true); dernierDit = temps;
+    majRegard(); cap0 = cap; haut0 = haut; Son.musique(); joue = true; cacher(true); dernierDit = temps;
     await Son.dire("lutin_intro");
   }
 });

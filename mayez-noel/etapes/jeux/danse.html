@@ -23,6 +23,7 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
+versionJeu("v1");
 /* La danse du nounours : le téléphone est posé debout, Mayez recule et imite le nounours.
    La caméra de devant est analysée DANS le téléphone (MediaPipe, fichiers sur ton site) : aucune image n'est gardée ni envoyée. */
 const MP = new URL("../../ia/", location.href).href, MODELE = MP + "pose_landmarker_lite.task";
@@ -152,8 +153,8 @@ function boucle(n) {
   if (p) squelette(p);
   // le nounours, en haut à droite, avec un halo qui se remplit
   const s = Math.min(W * 0.28, 140), nx = W - s * 0.82 - 8, ny = H * 0.17 + s * 0.45;
-  if (etape < ETAPES.length) {
   const remp = et ? (et.danse ? E.danse / et.danse : E.tenu / et.tenir) : 0;
+  if (etape < ETAPES.length) {
   x.fillStyle = "rgba(40,20,70,.45)"; x.beginPath(); x.arc(nx, ny - s * 0.1, s * 0.78, 0, 7); x.fill();
   x.lineWidth = 8; x.strokeStyle = "rgba(255,255,255,.25)"; x.beginPath(); x.arc(nx, ny - s * 0.1, s * 0.78, 0, 7); x.stroke();
   x.strokeStyle = "#69f0ae"; x.beginPath(); x.arc(nx, ny - s * 0.1, s * 0.78, -Math.PI / 2, -Math.PI / 2 + Math.min(1, remp) * Math.PI * 2); x.stroke();

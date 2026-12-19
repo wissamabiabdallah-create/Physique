@@ -14,7 +14,8 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
-const TOTAL = 8;
+versionJeu("v3");
+const TOTAL = 10;
 Son.charger(["boules_intro", "boules_fin", "boules_rate", "dame_visee", "dame_arrive", ...NOMBRES]);
 const c = $("scene"), x = c.getContext("2d");
 let W = 0, H = 0, R = 1;
@@ -126,7 +127,7 @@ function vieilleDame(px, py, s, o) {
   x.restore();
 }
 /* ---------- le jeu ---------- */
-let derniereDame = -99, dameAnnoncee = false;
+let derniereDame = -99, dameAnnoncee = false, damesVues = new Set();
 let bons = [], boules = [], taches = [], touches = 0, joue = false, fini = false, prochain = 0, rates = 0, temps = 0, avant = performance.now();
 function majCompteur() { $("compteur").innerHTML = Array.from({ length: TOTAL }, (_, i) => '<span class="' + (i < touches ? "plein" : "") + '">⛄</span>').join(""); }
 majCompteur();
@@ -134,8 +135,10 @@ function nouveau() {
   const libres = TROUS.map((t, i) => i).filter(i => !bons.some(b => b.trou === i));
   if (!libres.length) return;
   const i = unDe(libres);
-  const dame = touches >= 2 && !bons.some(b => b.dame) && temps - derniereDame > 6 && Math.random() < 0.3;
-  if (dame) { derniereDame = temps; if (!dameAnnoncee) { dameAnnoncee = true; Son.dire("dame_arrive"); } }
+  // la vieille dame vient à coup sûr quand il a 3, 6 et 8 points (une fois pour chacun)
+  const palier = [3, 6, 8].find(k => touches >= k && !damesVues.has(k));
+  const dame = palier != null && !bons.some(b => b.dame);
+  if (dame) { damesVues.add(palier); derniereDame = temps; if (!dameAnnoncee) { dameAnnoncee = true; Son.dire("dame_arrive"); } }
   bons.push({ trou: i, monte: 0, age: 0, vie: dame ? hasard(3.2, 4) : hasard(2.6, 3.6), etat: "sort", dame, echarpe: unDe(ECHARPES), penche: 0, chapeau: { x: 0, y: 0, r: 0, vx: 0, vy: 0 } });
 }
 function position(b) { const [u, v] = TROUS[b.trou], s = Math.min(W * 0.2, H * 0.13) * (0.75 + v * 0.45); return { px: u * W, py: v * H, s }; }
@@ -167,7 +170,7 @@ function impact(b) {
 function boucle(n) {
   const dt = Math.min(0.05, (n - avant) / 1000); avant = n; temps += dt;
   decor(temps, dt);
-  if (joue && !fini && temps > prochain && bons.filter(b => b.etat !== "touche").length < 2) { prochain = temps + hasard(0.7, 1.4); nouveau(); }
+  if (joue && !fini && temps > prochain && !Son.occupe(700) && bons.filter(b => b.etat !== "touche").length < 2) { prochain = temps + hasard(0.7, 1.4); nouveau(); }
   // de loin à près : les buttes du fond d'abord
   const ordre = TROUS.map((t, i) => i).sort((a, b) => TROUS[a][1] - TROUS[b][1]);
   for (const i of ordre) {
@@ -209,7 +212,7 @@ requestAnimationFrame(boucle);
 accueil({
   titre: "La bataille de boules de neige", emoji: "⛄",
   texte: "Les bonshommes de neige sortent de derrière les buttes. Touche-les vite pour leur lancer une boule de neige !",
-  demarrer: async () => { Son.musique(); joue = true; prochain = temps + 1.5; await Son.dire("boules_intro"); }
+  demarrer: async () => { Son.musique(); await Son.dire("boules_intro"); await pause(500); joue = true; prochain = temps + 0.8; }
 });
 </script>
 </body>

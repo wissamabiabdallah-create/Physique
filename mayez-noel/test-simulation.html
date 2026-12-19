@@ -49,6 +49,7 @@ document.getElementById("jeu").onload = async () => {
   const capSapin = cap(); ecrire(null, "Sapin placé vers " + capSapin.toFixed(0) + "° (téléphone vers " + ((-alpha % 360 + 360) % 360).toFixed(0) + "°)");
   let fautes = 0, vus = 0, cote = 0, essais = 0;
   for (let a = 0; a < 360; a += 15) {
+    E("Jeu.cible.vuDernier = Jeu.t"); // pendant ce tour, on empêche le sapin de revenir devant (testé à part ensuite)
     await tourner(-a, 500);
     const pr = E("projeter(Jeu.cible.dir)"), ok = E("Jeu.cible.pr && Jeu.cible.pr.ok && Jeu.cible.pr.sx > 0 && Jeu.cible.pr.sx < W");
     let ecart = ((capSapin - a + 540) % 360) - 180; // >0 : le sapin est à droite

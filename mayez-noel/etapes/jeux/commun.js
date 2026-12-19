@@ -72,7 +72,7 @@ const NOMBRES = ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10"];
 /* écran d'accueil commun : un gros bouton qui débloque le son et demande ce qu'il faut */
 function accueil({ titre, emoji, texte, besoin = {}, demarrer }) {
   const d = document.createElement("div"); d.id = "accueilJeu";
-  d.innerHTML = `<div class="titreJeu"><div class="grosEmoji">${emoji}</div><h1>${titre}</h1><p>${texte}</p></div><button id="jouer">▶️ Jouer</button><p id="aideJeu"></p>`;
+  d.innerHTML = `<div class="carteJeu"><div class="grosEmoji">${emoji}</div><div class="titreJeu"><h1>${titre}</h1><p>${texte}</p></div><button id="jouer">▶️ Jouer</button><p id="aideJeu"></p></div>`;
   document.body.appendChild(d);
   $("jouer").onclick = async () => {
     Son.debloquer(); $("jouer").disabled = true;
@@ -123,7 +123,7 @@ const Fete = {
 async function victoire({ phrase, emoji = "🏆" }) {
   Fete.pluie(3500); Son.fanfare();
   const d = document.createElement("div"); d.id = "victoire";
-  d.innerHTML = `<div class="trophee">${emoji}</div><h2>Bravo Mayez !</h2><button id="rejouer">🔄 Rejouer</button>`;
+  d.innerHTML = `<div class="carteJeu carteVictoire"><div class="trophee">${emoji}</div><h2>Bravo Mayez&nbsp;!</h2><button id="rejouer">🔄 Rejouer</button></div>`;
   document.body.appendChild(d);
   await Son.dire(phrase);
   $("rejouer").onclick = () => location.reload();

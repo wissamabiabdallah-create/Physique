@@ -23,9 +23,9 @@
 <script src="dessins.js"></script>
 <script>
 "use strict";
-versionJeu("v1");
+versionJeu("v2");
 /* Donne à manger aux rennes : la voix dit en anglais combien de cannes à sucre donner.
-   Mayez glisse les cannes dans la mangeoire (chacune est comptée en anglais), puis touche la cloche. */
+   Mayez glisse les cannes dans la mangeoire en comptant lui-même (le jeu ne compte pas pour lui), puis touche la cloche. */
 const MOTS = ["", "one", "two", "three", "four", "five"];
 Son.charger(["renne_intro", "renne_cloche", "renne_miam", "renne_compte", "renne_fin", "en_n1", "en_n2", "en_n3", "en_n4", "en_n5", "en_donne1", "en_donne2", "en_donne3", "en_donne4", "en_donne5"]);
 const c = $("scene"), x = c.getContext("2d");
@@ -44,7 +44,7 @@ function nouveauTour() {
   cannes = Array.from({ length: 7 }, (_, i) => ({ i, dedans: false, rot: -0.25 + Math.random() * 0.5 }));
   dansMangeoire = 0; placer(); majNombre();
 }
-function majNombre() { const n = $("nombre"); n.hidden = !joue; n.textContent = "🍬 " + dansMangeoire; }
+function majNombre() { $("nombre").hidden = true; }   // plus de nombre à l'écran : il compte lui-même
 function majCompteur() { $("compteur").innerHTML = TOURS.map((_, i) => '<span class="' + (i < tour ? "plein" : "") + '">🦌</span>').join(""); }
 majCompteur();
 
@@ -110,8 +110,7 @@ c.addEventListener("pointermove", e => { if (tenu) { tenu.x = e.clientX; tenu.y 
 addEventListener("pointerup", async () => {
   if (!tenu) return; const k = tenu; tenu = null; const m = mangeoire();
   if (Math.abs(k.x - m.x) < m.w * 0.6 && Math.abs(k.y - m.y) < m.h * 2.2 && dansMangeoire < 7) {
-    k.dedans = true; dansMangeoire++; majNombre(); Son.clochette(dansMangeoire);
-    if (dansMangeoire <= 5) Son.dire("en_n" + dansMangeoire);
+    k.dedans = true; dansMangeoire++; Son.note(880, 0.12, 0, "triangle", 0.06);   // un petit « plop » : c'est lui qui compte, le jeu ne compte pas pour lui
   }
   placer();
 });

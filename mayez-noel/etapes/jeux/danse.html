@@ -23,7 +23,7 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
-versionJeu("v1");
+versionJeu("v2");
 /* La danse du nounours : le téléphone est posé debout, Mayez recule et imite le nounours.
    La caméra de devant est analysée DANS le téléphone (MediaPipe, fichiers sur ton site) : aucune image n'est gardée ni envoyée. */
 const MP = new URL("../../ia/", location.href).href, MODELE = MP + "pose_landmarker_lite.task";
@@ -32,7 +32,7 @@ const ETAPES = [
   { nom: "etoile", voix: "danse_etoile", texte: "⭐ Fais une étoile !", tenir: 1.2 },
   { nom: "danse", voix: "danse_tourne", texte: "💃 Danse ! Bouge les bras !", danse: 6 }
 ];
-Son.charger(["danse_intro", "danse_bras", "danse_etoile", "danse_tourne", "danse_bien", "danse_voir", "danse_fin"]);
+Son.charger(["musique_danse", "danse_intro", "danse_bras", "danse_etoile", "danse_tourne", "danse_bien", "danse_voir", "danse_fin"]);
 const c = $("scene"), x = c.getContext("2d"), v = $("video");
 let W = 0, H = 0, R = 1;
 function taille() { R = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * R; c.height = H * R; x.setTransform(R, 0, 0, R, 0, 0); }
@@ -127,6 +127,18 @@ function squelette(p) {
   x.fillStyle = x.strokeStyle; x.beginPath(); x.arc(X(p[0]), Y(p[0]), W * 0.045, 0, 7); x.fill();
 }
 
+/* la musique de la danse : « Jingle Bells » (Pierpont, 1857, domaine public), arrangement dansant fait pour ce jeu.
+   Elle tourne en boucle, assez fort, et baisse toute seule quand la voix parle. */
+const FINALE = new URLSearchParams(location.search).has("finale");
+let sourceDanse = null;
+async function musiqueDanse() {
+  const b = await Son.tampon("musique_danse"); if (!b || !Son.ctx) { Son.musique(); return; }
+  Son.volMusique = 0.6; Son.musiqueOn = true;
+  const s = Son.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(Son.musiqueGain); s.start();
+  Son.musiqueGain.gain.setTargetAtTime(Son.volMusique, Son.ctx.currentTime, 0.3); sourceDanse = s;
+}
+function arreterMusiqueDanse() { Son.arreterMusique(); const s = sourceDanse; sourceDanse = null; if (s) setTimeout(() => { try { s.stop(); } catch (e) {} }, 1200); }
+
 /* ---------- le déroulé ---------- */
 let etape = -1, joue = false, temps = 0, avant = performance.now(), dernierRecul = 0, modele = "–";
 const E = { ok: false, tenu: 0, danse: 0, prec: null, fini: false, debut: 0, dit: false };
@@ -134,7 +146,13 @@ function majCompteur() { $("compteur").innerHTML = ETAPES.map((e, i) => '<span c
 majCompteur();
 async function suivante() {
   etape++; majCompteur();
-  if (etape >= ETAPES.length) { joue = false; $("consigne").hidden = true; Son.arreterMusique(); await victoire({ phrase: "danse_fin", emoji: "🧸" }); return; }
+  if (etape >= ETAPES.length) {
+    joue = false; $("consigne").hidden = true; arreterMusiqueDanse();
+    await victoire({ phrase: "danse_fin", emoji: "🧸" });
+    // à la fin de la grande danse, on revient tout seul à la page d'accueil du jeu
+    if (FINALE) { await pause(2500); location.href = "../mayez.html"; }
+    return;
+  }
   Object.assign(E, { ok: false, tenu: 0, danse: 0, prec: null, fini: false, dit: false, debut: temps });
   $("consigne").textContent = ETAPES[etape].texte; $("consigne").hidden = false;
   await Son.dire(ETAPES[etape].voix);
@@ -190,7 +208,7 @@ accueil({
     modele = "chargement";
     const [okCam, okMod] = await Promise.all([ouvrirCamera(), Corps.charger()]);
     modele = okMod ? "prêt" : "pas chargé";
-    Son.musique(); joue = true;
+    musiqueDanse(); joue = true;
     await Son.dire("danse_intro");
     suivante();
   }

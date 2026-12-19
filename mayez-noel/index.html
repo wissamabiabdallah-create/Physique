@@ -22,6 +22,9 @@
   #camCode{font-size:13px; color:#888; margin-top:8px}
   #btnCorps{display:none !important}
   #diag{position:fixed; z-index:65; left:6px; right:6px; bottom:max(4px,env(safe-area-inset-bottom)); font:10px/1.3 ui-monospace,Menlo,monospace; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000; pointer-events:none; display:none; white-space:pre-wrap}
+  #autoriser{width:min(80vw,340px); padding:22px 18px; border-radius:30px; background:#fffdf6; color:#1b4332; font-size:54px; line-height:1.1; box-shadow:0 10px 0 #b9b2a0, 0 18px 36px rgba(0,0,0,.45); animation:respire 1.8s ease-in-out infinite}
+  #autoriser small{display:block; font-size:22px; font-weight:bold; margin-top:8px}
+  #autoriser.fait, #jouer.attend{display:none}
   #scene{position:fixed; inset:0; width:100%; height:100%; z-index:1; display:block}
   .ecran{position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
   .ecran.visible{display:flex}
@@ -250,7 +253,8 @@
 <div id="accueil" class="ecran visible">
   <canvas id="neigeAccueil"></canvas>
   <h1 id="titre">Mayez<span>à Noël</span></h1>
-  <button id="jouer" aria-label="Jouer">🎄<span class="fleche">▶</span></button>
+  <button id="autoriser" aria-label="Autoriser la caméra et le micro">📷 🎤<small>Autoriser la caméra et le micro</small></button>
+  <button id="jouer" class="attend" aria-label="Commencer">🎄<span class="fleche">▶</span></button>
   <div id="collection"></div>
   <button id="btnDeco" aria-label="Jeu du bonhomme"></button>
   <button id="btnCorps" aria-label="Défis du corps">🤸<small>Bouge !</small></button>
@@ -508,6 +512,11 @@ const Vue = {
   filtre: 9.8, dernierPic: 0, monte: false, maxLocal: 0,
   surMouvement(e) {
     const r = e.rotationRate; if (r && r.alpha != null) Marche.rot = Marche.rot * 0.8 + Math.hypot(r.alpha, r.beta, r.gamma) * 0.2;
+    const u = e.acceleration;
+    if (u && u.x != null) {
+      Marche.energie = Marche.energie * 0.95 + (u.x * u.x + u.y * u.y + u.z * u.z) * 0.05;
+      if (Math.sqrt(Marche.energie) > Marche.seuil) Marche.dernierMvt = performance.now();
+    }
     const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
     Marche.capteurs = true;
     const m = Math.hypot(a.x, a.y, a.z);
@@ -557,9 +566,12 @@ const Marche = {
       this.prec = gris;
     } catch (e) {}
   },
+  energie: 0, seuil: 0.3, dernierMvt: -1e9,
   get parPas() { return performance.now() - this.dernierPas < 1300; },
+  // le téléphone bouge comme quand on marche (pas seulement quand on le tourne)
+  get parMvt() { return performance.now() - this.dernierMvt < 900; },
   get parCamera() { return this.camOk && this.camScore > 0.45; },
-  get enMarche() { return this.parPas || this.parCamera; }
+  get enMarche() { return this.parPas || this.parMvt || this.parCamera; }
 };
 
 /* ---------- toile ---------- */
@@ -667,8 +679,9 @@ const Jeu = {
   etat: "accueil", cible: null, t: 0, tEtat: 0, pasEtat: 0, marcheEtat: 0,
   dernierIndice: 0, dernierApproche: 0, dernierImmobile: 0, dernierEncourage: 0, immobileDepuis: 0,
   aDitTouche: false, ordreDefis: [],
+  horloge: 0, bonusFait: false,
   demarrer() {
-    this.etat = "marche"; this.tEtat = 0; this.pasEtat = 0; this.marcheEtat = 0;
+    this.etat = "marche"; this.tEtat = 0; this.pasEtat = 0; this.marcheEtat = 0; this.horloge = 0; this.bonusFait = false;
     // le premier sapin apparaît vite, devant l'enfant
     setTimeout(() => { if (this.etat === "marche" && !Bonus.actuel) this.nouvelleCible(true); }, 2500);
     majBarre();
@@ -700,9 +713,10 @@ const Jeu = {
     Bonus.maj(dt, capteur, bouge);
     if (this.etat === "marche") {
       // un nouveau sapin après quelques pas (ou si la détection ne marche pas, après un moment)
-      // au moins 12 secondes entre deux sapins, et jamais pendant qu'une surprise est à l'écran
-      const assez = capteur ? (this.pasEtat >= 10 || this.marcheEtat > 6 || this.tEtat > 18) : this.tEtat > 12;
-      if (assez && this.tEtat > 12 && !Bonus.actuel) this.nouvelleCible();
+      // l'horloge de marche avance vite quand il marche, moitié moins vite sinon
+      this.horloge += dt * (capteur && !bouge ? 0.5 : 1);
+      // une surprise vers 13 s, puis le sapin vers 30 s, jamais pendant une surprise
+      if (this.horloge >= 30 && this.bonusFait && !Bonus.actuel) this.nouvelleCible();
     }
     if (this.etat === "chercher" && this.cible) {
       const c = this.cible, pr = projeter(c.dir);
@@ -790,7 +804,7 @@ const Jeu = {
     this.allerMarcher();
   },
   allerMarcher() {
-    this.etat = "marche"; this.tEtat = 0; this.pasEtat = 0; this.marcheEtat = 0;
+    this.etat = "marche"; this.tEtat = 0; this.pasEtat = 0; this.marcheEtat = 0; this.horloge = 0; this.bonusFait = false;
     Voix.dire(unDe(THEME.voix.marche));
   }
 };
@@ -820,8 +834,7 @@ const Bonus = {
     const actif = Jeu.etat === "marche"; // surprises seulement entre deux sapins
     if (!actif) { this.actuel = null; return; }
     if (this.actuel) { this.actuel.age += dt; if (this.actuel.age > 7) { this.actuel = null; } return; }
-    this.compteur += capteur ? (bouge ? dt : 0) : dt * 0.6;
-    if (this.compteur > this.prochain) this.apparaitre();
+    if (!Jeu.bonusFait && Jeu.horloge >= 13) { Jeu.bonusFait = true; this.apparaitre(); }
   },
   apparaitre() {
     this.compteur = 0; this.prochain = hasard(7, 14);
@@ -1528,7 +1541,7 @@ setInterval(() => {
   const d = $("diag"), v = $("video"), montre = !$("accueil").classList.contains("visible");
   d.style.display = montre ? "block" : "none"; if (!montre) return;
   const tr = flux && flux.getVideoTracks()[0];
-  d.textContent = "📷 " + (tr ? tr.readyState + (tr.muted ? " muet" : "") : "aucune") + " · vidéo " + (v.paused ? "pause" : "lecture") + " rs" + v.readyState + " " + v.videoWidth + "x" + v.videoHeight + " t" + v.currentTime.toFixed(1) + " · " + Jeu.etat + "\n" + journalCam.slice(-4).join(" | ");
+  d.textContent = "📷 " + (tr ? tr.readyState + (tr.muted ? " muet" : "") : "aucune") + " · vidéo " + (v.paused ? "pause" : "lecture") + " rs" + v.readyState + " " + v.videoWidth + "x" + v.videoHeight + " t" + v.currentTime.toFixed(1) + " · " + Jeu.etat + " · pas " + Vue.pas + " · mvt " + Math.sqrt(Marche.energie).toFixed(2) + (Marche.enMarche ? " 🚶" : "") + "\n" + journalCam.slice(-4).join(" | ");
 }, 500);
 // une seule demande de caméra à la fois : deux demandes en même temps se coupent l'une l'autre sur iPhone
 let camEnCours = null;
@@ -1590,7 +1603,7 @@ function texteCamera(e) {
 function montrerAideCamera(e, mode) {
   $("camTexte").innerHTML = texteCamera(e);
   $("camCode").textContent = "code : " + ((e && (e.name || e.message)) || "?");
-  $("camSans").textContent = mode === "corps" ? "🏠 Accueil" : mode === "corpsSapin" ? "▶ Un autre défi" : "▶ Jouer sans caméra";
+  $("camSans").textContent = mode === "corps" ? "🏠 Accueil" : mode === "corpsSapin" ? "▶ Un autre défi" : mode === "accueil" ? "▶ Continuer sans caméra" : "▶ Jouer sans caméra";
   $("camAide").dataset.mode = mode; $("camAide").classList.add("visible");
 }
 function cacherAideCamera() { $("camAide").classList.remove("visible"); }
@@ -1602,10 +1615,12 @@ async function demarrerCameraChasse() {
 $("camReessayer").onclick = () => {
   cacherAideCamera();
   const m = $("camAide").dataset.mode;
+  if (m === "accueil") { $("autoriser").onclick(); return; }
   if (m === "corps") { Corps.arreter(); ouvrirCorps(); } else if (m === "corpsSapin") defiCorpsSapin(); else demarrerCameraChasse();
 };
 $("camSans").onclick = () => {
   cacherAideCamera(); const m = $("camAide").dataset.mode;
+  if (m === "accueil") { autorisationFaite(); return; }
   if (m === "corps") $("retour").onclick(); else if (m === "corpsSapin") { Jeu.etat = "defi"; demarrerCameraChasse(); lancerDefiNormal(); }
 };
 // au retour dans Safari, l'iPhone a souvent coupé la caméra : on la rouvre
@@ -1614,6 +1629,34 @@ document.addEventListener("visibilitychange", () => {
   if (Jeu.etat === "marche" || Jeu.etat === "chercher") demarrerCameraChasse();
   else if (Jeu.etat === "corps" && Corps.actif && !camEnDirect(Corps.flux)) { Corps.flux = null; Corps.camera(); }
 });
+
+/* ---------- ouverture du lien : on demande tout avant de jouer ---------- */
+function autorisationFaite() { $("autoriser").classList.add("fait"); $("jouer").classList.remove("attend"); }
+// la reconnaissance vocale demande sa propre permission : on la fait apparaître maintenant
+function demanderReconnaissance() {
+  return new Promise(res => {
+    if (!Ecoute.Classe) return res();
+    let r; const fin = () => { clearTimeout(t); try { r.abort(); } catch (e) {} res(); };
+    const t = setTimeout(fin, 8000);
+    try { r = new Ecoute.Classe(); r.lang = "fr-FR"; r.onstart = fin; r.onerror = fin; r.onend = fin; r.start(); } catch (e) { fin(); }
+  });
+}
+$("autoriser").onclick = async () => {
+  Son.debloquer(); Voix.dire("Bonjour {p} !");
+  const b = $("autoriser"); b.disabled = true;
+  const demandes = [];
+  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") demandes.push(DeviceOrientationEvent.requestPermission().catch(() => {})); } catch (e) {}
+  try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") demandes.push(DeviceMotionEvent.requestPermission().catch(() => {})); } catch (e) {}
+  await Promise.all(demandes);
+  // le micro d'abord (on l'éteint tout de suite : rien n'est enregistré), puis la reconnaissance vocale, puis la caméra
+  try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); } catch (e) { diag("micro " + (e && e.name)); }
+  await demanderReconnaissance();
+  const ok = await ouvrirCamera();
+  b.disabled = false;
+  if (!ok) { montrerAideCamera(camErreur, "accueil"); return; }
+  autorisationFaite();
+  Voix.dire("C'est prêt ! Touche le sapin pour commencer !");
+};
 
 /* ---------- démarrage (un appui est obligatoire sur iPhone) ---------- */
 $("jouer").onclick = () => {

@@ -54,9 +54,9 @@
 "use strict";
 const $ = id => document.getElementById(id), v = $("v");
 const PRENOM_VOIX = "Mâyèze";   // prononciation choisie (n° 2)
-let flux = null, debut = 0, arret = null, dernierT = -1, figeDepuis = 0, images = 0, journal = [], micro = "?";
+let flux = null, debut = 0, arret = null, dernierT = -1, figeDepuis = 0, images = 0, imagesAvant = 0, journal = [], micro = "?", relances = 0, pauses = 0;
 const t = () => debut ? ((performance.now() - debut) / 1000).toFixed(1) : "0.0";
-const note = ev => { journal.push(t() + " s : " + ev); if (journal.length > 7) journal.shift(); };
+const note = ev => { journal.push(t() + " s : " + ev); if (journal.length > 9) journal.splice(3, 1); };
 function arreter(raison) { if (arret) return; arret = { s: t(), raison }; note("ARRÊT : " + raison); }
 
 // ---------- son ----------
@@ -82,7 +82,7 @@ function dire(texte) {
     u.onstart = () => note("voix : début");
     u.onend = () => { note("voix : fin"); finir(); };
     u.onerror = e => { note("voix : erreur " + (e.error || "")); finir(); };
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    speechSynthesis.resume(); speechSynthesis.speak(u);
     setTimeout(finir, 9000);
   });
 }
@@ -101,9 +101,17 @@ async function ouvrirCamera() {
   tr.onended = () => arreter("la caméra a été coupée (ended)");
   tr.onmute = () => note("piste muette (mute)");
   tr.onunmute = () => note("piste revenue (unmute)");
-  ["pause", "emptied", "stalled", "suspend"].forEach(n => v.addEventListener(n, () => note("vidéo " + n)));
+  ["emptied", "stalled", "suspend"].forEach(n => v.addEventListener(n, () => note("vidéo " + n)));
+  v.addEventListener("pause", () => { pauses++; note("vidéo mise en pause par l'iPhone → je la relance"); relancerVideo(); });
   document.addEventListener("visibilitychange", () => note(document.hidden ? "page cachée" : "page visible"));
   if (v.requestVideoFrameCallback) { const cb = () => { images++; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
+}
+
+function relancerVideo() {
+  if (!flux || flux.getVideoTracks()[0].readyState !== "live") return;
+  if (v.srcObject !== flux) v.srcObject = flux;
+  v.muted = true;
+  v.play().then(() => { relances++; }).catch(e => note("relance refusée : " + e.name));
 }
 
 // ---------- micro : on demande la permission sans garder le micro ouvert ----------
@@ -127,6 +135,8 @@ function autoriserMicro() {
 $("autoriser").onclick = async () => {
   debloquerSon();                       // le son, tout de suite, pendant le toucher
   $("autoriser").disabled = true;
+  const aide = $("aideAuto"); aide.hidden = false; aide.textContent = "Réponds « Autoriser » aux questions de l'iPhone.";
+  await autoriserMicro();
   try { await ouvrirCamera(); }
   catch (e) {
     $("autoriser").disabled = false;
@@ -138,7 +148,6 @@ $("autoriser").onclick = async () => {
   }
   $("autorisation").hidden = true;
   ["compteur", "etat", "boutons"].forEach(id => $(id).hidden = false);
-  await autoriserMicro();
   $("accueil").hidden = false;
   await dire("Bonjour " + PRENOM_VOIX + " ! Appuie sur Commencer le jeu pour commencer.");
 };
@@ -158,7 +167,9 @@ $("son").onclick = cloche;
 setInterval(() => {
   if (!flux) return;
   const tr = flux.getVideoTracks()[0];
-  if (v.currentTime === dernierT) figeDepuis += 0.5; else figeDepuis = 0;
+  const bouge = v.currentTime !== dernierT || images !== imagesAvant; imagesAvant = images;
+  if (!bouge) figeDepuis += 0.5; else figeDepuis = 0;
+  if (v.paused && tr.readyState === "live") relancerVideo();
   dernierT = v.currentTime;
   if (tr.readyState !== "live") arreter("la caméra est terminée");
   else if (figeDepuis >= 3) arreter(tr.muted ? "l'iPhone a mis la caméra en pause (mute)" : "l'image ne bouge plus");
@@ -166,7 +177,7 @@ setInterval(() => {
   const c = $("compteur");
   if (arret) { c.className = "ko"; c.textContent = "Caméra arrêtée après " + arret.s + " s : " + arret.raison; }
   else { const s = Math.floor((performance.now() - debut) / 1000); c.className = s >= 60 ? "ok" : ""; c.textContent = "📷 " + s + " s" + (s >= 60 ? " ✅" : ""); }
-  $("etat").textContent = "caméra : " + tr.readyState + (tr.muted ? " (muette)" : "") + " · " + v.videoWidth + "×" + v.videoHeight + (v.paused ? " · en pause" : "") + " · images : " + (images || "?") + " · micro : " + micro + "\n" + journal.join("\n");
+  $("etat").textContent = "caméra : " + tr.readyState + (tr.muted ? " (muette)" : "") + " · " + v.videoWidth + "×" + v.videoHeight + (v.paused ? " · en pause" : "") + " · images : " + (images || "?") + " · micro : " + micro + " · pauses : " + pauses + " · relances : " + relances + "\n" + journal.join("\n");
 }, 500);
 </script>
 </body>

@@ -40,7 +40,7 @@ document.getElementById("jeu").onload = async () => {
     if (E("Jeu.etat") === "chercher") { tSapin = s; bonusPendantSapin = E("!!Bonus.actuel"); break; }
     await dormir(250);
   }
-  ecrire(tBonus !== null && tBonus > 10 && tBonus < 17, "Surprise pendant la marche à " + (tBonus ?? "–") + " s (attendu vers 13 s)");
+  ecrire(tBonus !== null && tBonus > 10 && tBonus < 17, "Surprise pendant la marche à " + (tBonus ? tBonus.toFixed(1) : "–") + " s (attendu vers 13 s)");
   ecrire(tSapin !== null && tSapin > 27 && tSapin < 36, "Nouveau sapin à " + (tSapin ? tSapin.toFixed(1) : "–") + " s (attendu vers 30 s)");
   ecrire(tSapin !== null && !bonusPendantSapin, "Aucune surprise à l'écran quand le sapin apparaît");
   if (tSapin === null) return ecrire(false, "Pas de sapin : arrêt du test");
@@ -48,16 +48,16 @@ document.getElementById("jeu").onload = async () => {
   marche = false;
   const capSapin = cap(); ecrire(null, "Sapin placé vers " + capSapin.toFixed(0) + "° (téléphone vers " + ((-alpha % 360 + 360) % 360).toFixed(0) + "°)");
   let fautes = 0, vus = 0, cote = 0, essais = 0;
-  for (let a = 0; a < 360; a += 30) {
+  for (let a = 0; a < 360; a += 15) {
     await tourner(-a, 500);
     const pr = E("projeter(Jeu.cible.dir)"), ok = E("Jeu.cible.pr && Jeu.cible.pr.ok && Jeu.cible.pr.sx > 0 && Jeu.cible.pr.sx < W");
     let ecart = ((capSapin - a + 540) % 360) - 180; // >0 : le sapin est à droite
-    if (Math.abs(ecart) < 25 && !ok) fautes++;
-    if (Math.abs(ecart) > 45 && ok) fautes++;
+    if (Math.abs(ecart) < 10 && !ok) fautes++; // l'écran montre environ ±16° de chaque côté en portrait
+    if (Math.abs(ecart) > 35 && ok) fautes++;
     if (ok) vus++;
     if (Math.abs(ecart) > 30) { essais++; if ((pr.x >= 0) === (ecart > 0)) cote++; }
   }
-  ecrire(fautes === 0, "Tour complet de 360° : sapin visible seulement quand on le regarde (" + vus + " positions sur 12, " + fautes + " erreur)");
+  ecrire(fautes === 0, "Tour complet de 360° : sapin visible seulement quand on le regarde (" + vus + " positions sur 24, " + fautes + " erreur)");
   ecrire(cote === essais, "Flèche et voix « tourne à droite / à gauche » du bon côté : " + cote + "/" + essais);
   ecrire(Math.abs(cap() - capSapin) < 1, "Le sapin n'a pas bougé pendant le tour (" + cap().toFixed(0) + "°)");
   // 4. perdu trop longtemps : il revient devant

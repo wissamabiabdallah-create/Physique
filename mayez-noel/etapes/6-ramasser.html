@@ -295,9 +295,10 @@ function montrerDeco() {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
   const lueur = new THREE.Sprite(new THREE.SpriteMaterial({ map: lueurTex(), transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
   const g = new THREE.Group(); g.add(lueur, s); s.renderOrder = 11; lueur.renderOrder = 10;
-  camera.getWorldDirection(vTmp); vTmp.y = 0; if (vTmp.lengthSq() < 0.01) vTmp.set(0, 0, -1); vTmp.normalize();
-  const cote = new THREE.Vector3(-vTmp.z, 0, vTmp.x).multiplyScalar((Math.random() - 0.5) * 1.0);
-  g.position.set(camera.position.x + vTmp.x * 2.2 + cote.x, camera.position.y - 0.55, camera.position.z + vTmp.z * 2.2 + cote.z);
+  // droit devant lui, au milieu de l'écran (dans l'axe de la caméra, même si le téléphone penche vers le sol)
+  camera.getWorldDirection(vTmp);
+  g.position.copy(camera.position).addScaledVector(vTmp, 1.8);
+  g.position.y = Math.max(0.5, Math.min(camera.position.y, g.position.y));
   scene.add(g); deco = { g, s, lueur, forme, col, ne: horloge, part: 0, y0: g.position.y };
   decosVues++; note("décoration : " + forme);
   noteSon(2349, 0.25, 0, "sine", 0.05); noteSon(3136, 0.3, 0.08, "sine", 0.04);
@@ -310,8 +311,8 @@ function animerDeco(dt) {
   const age = horloge - deco.ne, apparait = Math.min(1, age / 0.5);
   if (deco.part) { deco.part += dt / 0.5; if (deco.part >= 1) { enleverDeco(); return; } }
   const k = apparait * (deco.part ? 1 - deco.part : 1);
-  deco.s.scale.setScalar(0.42 * k * (1 + 0.06 * Math.sin(age * 5))); deco.lueur.scale.setScalar(0.9 * k * (1 + 0.15 * Math.sin(age * 3)));
-  deco.g.position.y = deco.y0 + Math.sin(age * 2) * 0.06; deco.s.material.rotation = Math.sin(age * 1.6) * 0.25;
+  deco.s.scale.setScalar(0.62 * k * (1 + 0.06 * Math.sin(age * 5))); deco.lueur.scale.setScalar(1.3 * k * (1 + 0.15 * Math.sin(age * 3)));
+  deco.g.position.y = deco.y0 + Math.sin(age * 2) * 0.05; deco.s.material.rotation = Math.sin(age * 1.6) * 0.25;
   if (age > 10 && !deco.part) deco.part = 0.001;   // pas ramassée : elle s'en va doucement
 }
 function enleverDeco() { if (!deco) return; scene.remove(deco.g); deco.s.material.map.dispose(); deco.s.material.dispose(); deco.lueur.material.dispose(); deco = null; }
@@ -435,6 +436,12 @@ $("recommencer").onclick = () => {
   chasse = true; phase = "debut"; tempsMarche = 0; trouves = 0; enleverDeco(); collection = { objets: [] }; majPanier(); $("decorer").hidden = true; $("gain").hidden = true;
   bandeau("🚶 Marche dans la maison et cherche les sapins !"); note("recommencer"); dire("recommence");
 };
+
+/* ---------- pour comprendre une coupure de caméra : on note ce que fait l'iPhone ---------- */
+document.addEventListener("visibilitychange", () => note("page " + (document.hidden ? "cachée" : "revenue")));
+addEventListener("pagehide", () => note("page quittée"));
+addEventListener("blur", () => note("Safari n'a plus la main")); addEventListener("focus", () => note("Safari reprend la main"));
+setInterval(() => { if (ctx && ctx.state !== (window.__etatSon || "running")) { window.__etatSon = ctx.state; note("son : " + ctx.state); } }, 500);
 
 /* ---------- ligne d'état ---------- */
 setInterval(() => {

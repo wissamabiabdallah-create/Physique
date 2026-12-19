@@ -689,9 +689,9 @@ const Jeu = {
   nouvelleCible(devant = false) {
     Bonus.actuel = null; placerBonus(null);
     const cap = Vue.cap();
-    const ecart = devant || Math.random() < 0.25 ? hasard(-20, 20) : (Math.random() < 0.5 ? -1 : 1) * hasard(45, 150);
+    const ecart = devant || Math.random() < 0.4 ? hasard(-20, 20) : (Math.random() < 0.5 ? -1 : 1) * hasard(40, 90);
     const yaw = cap + ecart * RAD, elev = hasard(-22, -5) * RAD;
-    this.cible = { dir: [Math.cos(elev) * Math.sin(yaw), Math.cos(elev) * Math.cos(yaw), Math.sin(elev)], p: 0, vu: false, nee: this.t, saut: 0 };
+    this.cible = { dir: [Math.cos(elev) * Math.sin(yaw), Math.cos(elev) * Math.cos(yaw), Math.sin(elev)], p: 0, vu: false, nee: this.t, vuDernier: this.t, saut: 0 };
     this.etat = "chercher"; this.tEtat = 0; this.aDitTouche = false; this.dernierIndice = this.t; this.immobileDepuis = this.t;
     Son.cloche(); Voix.dire(unDe(THEME.voix.apparait));
   },
@@ -736,7 +736,16 @@ const Jeu = {
           if (this.t - this.immobileDepuis > 6) this.rapprocher(dt * 0.05);
         }
       } else if (!bouge) { /* rien */ } else this.immobileDepuis = this.t;
-      if (!visible && this.t - this.dernierIndice > 8) { this.dernierIndice = this.t; Voix.dire(unDe(THEME.voix.tourne)); }
+      if (visible) c.vuDernier = this.t;
+      if (!visible && this.t - c.vuDernier > 16) {
+        // perdu depuis longtemps : le sapin revient juste devant lui
+        const cap = Vue.cap(), el = hasard(-18, -6) * RAD;
+        c.dir = [Math.cos(el) * Math.sin(cap), Math.cos(el) * Math.cos(cap), Math.sin(el)]; c.vuDernier = this.t; this.dernierIndice = this.t;
+        Son.cloche(); Voix.dire("Regarde, {p} ! Le sapin est revenu devant toi !");
+      } else if (!visible && this.t - this.dernierIndice > 6) {
+        this.dernierIndice = this.t;
+        Voix.dire(pr.x >= 0 ? "Tourne à droite, le sapin est par là !" : "Tourne à gauche, le sapin est par là !");
+      }
       if (c.saut > 0) c.saut = Math.max(0, c.saut - dt * 3);
     }
   },
@@ -1541,7 +1550,7 @@ setInterval(() => {
   const d = $("diag"), v = $("video"), montre = !$("accueil").classList.contains("visible");
   d.style.display = montre ? "block" : "none"; if (!montre) return;
   const tr = flux && flux.getVideoTracks()[0];
-  d.textContent = "📷 " + (tr ? tr.readyState + (tr.muted ? " muet" : "") : "aucune") + " · vidéo " + (v.paused ? "pause" : "lecture") + " rs" + v.readyState + " " + v.videoWidth + "x" + v.videoHeight + " t" + v.currentTime.toFixed(1) + " · " + Jeu.etat + " · pas " + Vue.pas + " · mvt " + Math.sqrt(Marche.energie).toFixed(2) + (Marche.enMarche ? " 🚶" : "") + "\n" + journalCam.slice(-4).join(" | ");
+  d.textContent = "📷 " + (tr ? tr.readyState + (tr.muted ? " muet" : "") : "aucune") + " · vidéo " + (v.paused ? "pause" : "lecture") + " rs" + v.readyState + " " + v.videoWidth + "x" + v.videoHeight + " t" + v.currentTime.toFixed(1) + " · " + Jeu.etat + " · cap " + Math.round(((Vue.cap() / RAD) % 360 + 360) % 360) + "°" + (Jeu.cible ? " sapin " + Math.round(((Math.atan2(Jeu.cible.dir[0], Jeu.cible.dir[1]) / RAD) % 360 + 360) % 360) + "°" : "") + " · pas " + Vue.pas + " · mvt " + Math.sqrt(Marche.energie).toFixed(2) + (Marche.enMarche ? " 🚶" : "") + "\n" + journalCam.slice(-4).join(" | ");
 }, 500);
 // une seule demande de caméra à la fois : deux demandes en même temps se coupent l'une l'autre sur iPhone
 let camEnCours = null;

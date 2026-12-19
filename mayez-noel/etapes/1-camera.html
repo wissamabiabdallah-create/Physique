@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mayez à Noël · étape 1 : l'accueil et la caméra</title>
+<style>
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none}
+  html,body{margin:0; height:100%; overflow:hidden; background:#000; color:#fff; font-family:system-ui,-apple-system,sans-serif}
+  video{position:fixed; inset:0; width:100%; height:100%; object-fit:cover}
+  .ecran{position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:28px; text-align:center}
+  #autorisation{background:radial-gradient(circle at 50% 30%, #1e6b4f, #0b3d2e 70%)}
+  #autorisation h1{margin:0; font-size:34px}
+  #autorisation p{margin:0; font-size:19px; line-height:1.45; max-width:420px}
+  .gros{padding:20px 34px; border:none; border-radius:26px; background:#e53935; color:#fff; font-size:25px; font-weight:bold; box-shadow:0 6px 0 #9e1f1c}
+  .gros:active{transform:translateY(4px); box-shadow:0 2px 0 #9e1f1c}
+  #accueil{z-index:4; pointer-events:none}
+  #carte{pointer-events:auto; display:flex; flex-direction:column; align-items:center; gap:18px; padding:26px 30px; border-radius:30px; background:rgba(11,61,46,.82); box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #carte h2{margin:0; font-size:38px}
+  #carte .petit{font-size:16px; opacity:.85}
+  #commencer{background:#2e7d32; box-shadow:0 6px 0 #1b4d1f}
+  #commencer:active{box-shadow:0 2px 0 #1b4d1f}
+  #compteur{position:fixed; z-index:3; left:50%; top:max(14px,env(safe-area-inset-top)); transform:translateX(-50%); padding:10px 22px; border-radius:20px; background:rgba(0,0,0,.55); font-size:38px; font-weight:bold; font-variant-numeric:tabular-nums; white-space:nowrap}
+  #compteur.ok{color:#69f0ae} #compteur.ko{color:#ff5252; font-size:22px; white-space:normal; text-align:center; width:92vw}
+  #etat{position:fixed; z-index:3; left:8px; right:8px; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 66px); font:12px/1.35 ui-monospace,Menlo,monospace; text-shadow:0 0 3px #000, 0 0 3px #000; white-space:pre-wrap}
+  #boutons{position:fixed; z-index:3; left:0; right:0; bottom:max(16px,env(safe-area-inset-bottom)); display:flex; justify-content:center; gap:12px}
+  #boutons button{padding:12px 18px; border:none; border-radius:18px; background:rgba(255,255,255,.9); color:#111; font-size:17px; font-weight:bold}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+
+<div id="autorisation" class="ecran">
+  <h1>🎄 Mayez à Noël</h1>
+  <p>Pour jouer, le jeu a besoin du son, du micro et de la caméra.</p>
+  <button id="autoriser" class="gros">✅ Autoriser</button>
+  <p id="aideAuto" hidden></p>
+</div>
+
+<div id="accueil" class="ecran" hidden>
+  <div id="carte">
+    <h2>Bonjour Mayez ! 👋</h2>
+    <button id="commencer" class="gros">▶️ Commencer le jeu</button>
+    <div id="fin" class="petit" hidden>L'étape 1 s'arrête ici. Laisse la caméra ouverte jusqu'au ✅.</div>
+  </div>
+</div>
+
+<div id="compteur" hidden>📷 0 s</div>
+<div id="etat" hidden></div>
+<div id="boutons" hidden><button id="voix">🔊 Voix</button><button id="son">🎵 Son</button></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id), v = $("v");
+const PRENOM_VOIX = "Mâyèze";   // prononciation choisie (n° 2)
+let flux = null, debut = 0, arret = null, dernierT = -1, figeDepuis = 0, images = 0, journal = [], micro = "?";
+const t = () => debut ? ((performance.now() - debut) / 1000).toFixed(1) : "0.0";
+const note = ev => { journal.push(t() + " s : " + ev); if (journal.length > 7) journal.shift(); };
+function arreter(raison) { if (arret) return; arret = { s: t(), raison }; note("ARRÊT : " + raison); }
+
+// ---------- son ----------
+let ctx = null;
+function debloquerSon() {               // doit se faire pendant le toucher
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) {}
+  if ("speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "fr-FR";
+    speechSynthesis.speak(u);
+  }
+}
+let voixFr = null;
+function choisirVoix() {
+  const vs = ("speechSynthesis" in window) ? speechSynthesis.getVoices() : [];
+  voixFr = vs.find(x => /^fr[-_]FR/i.test(x.lang) && /Amélie|Thomas|Audrey|Marie/i.test(x.name)) || vs.find(x => /^fr[-_]FR/i.test(x.lang)) || vs.find(x => /^fr/i.test(x.lang)) || null;
+}
+if ("speechSynthesis" in window) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; }
+function dire(texte) {
+  return new Promise(res => {
+    if (!("speechSynthesis" in window)) { note("pas de voix sur ce navigateur"); return res(); }
+    const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.95; u.pitch = 1.1;
+    let fini = false; const finir = () => { if (!fini) { fini = true; res(); } };
+    u.onstart = () => note("voix : début");
+    u.onend = () => { note("voix : fin"); finir(); };
+    u.onerror = e => { note("voix : erreur " + (e.error || "")); finir(); };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    setTimeout(finir, 9000);
+  });
+}
+function cloche() {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) { note("pas de son"); return; }
+  [1318, 1760, 2637].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + i * 0.1; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.15, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9); o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + 1); });
+  note("son joué");
+}
+
+// ---------- caméra ----------
+async function ouvrirCamera() {
+  flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+  v.srcObject = flux; await v.play().catch(e => note("lecture refusée " + e.name));
+  debut = performance.now(); note("caméra ouverte");
+  const tr = flux.getVideoTracks()[0];
+  tr.onended = () => arreter("la caméra a été coupée (ended)");
+  tr.onmute = () => note("piste muette (mute)");
+  tr.onunmute = () => note("piste revenue (unmute)");
+  ["pause", "emptied", "stalled", "suspend"].forEach(n => v.addEventListener(n, () => note("vidéo " + n)));
+  document.addEventListener("visibilitychange", () => note(document.hidden ? "page cachée" : "page visible"));
+  if (v.requestVideoFrameCallback) { const cb = () => { images++; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
+}
+
+// ---------- micro : on demande la permission sans garder le micro ouvert ----------
+function autoriserMicro() {
+  return new Promise(res => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { micro = "pas de reconnaissance vocale"; return res(); }
+    let fini = false; const finir = m => { if (!fini) { fini = true; micro = m; note("micro : " + m); res(); } };
+    try {
+      const r = new SR(); r.lang = "fr-FR";
+      r.onstart = () => { try { r.abort(); } catch (e) {} finir("autorisé"); };
+      r.onerror = e => finir(e.error === "not-allowed" || e.error === "service-not-allowed" ? "refusé" : "erreur " + e.error);
+      r.onend = () => finir(micro === "?" ? "autorisé" : micro);
+      r.start();
+    } catch (e) { finir("erreur " + e.name); }
+    setTimeout(() => finir("pas de réponse"), 10000);
+  });
+}
+
+// ---------- 1. Autoriser ----------
+$("autoriser").onclick = async () => {
+  debloquerSon();                       // le son, tout de suite, pendant le toucher
+  $("autoriser").disabled = true;
+  try { await ouvrirCamera(); }
+  catch (e) {
+    $("autoriser").disabled = false;
+    const a = $("aideAuto"); a.hidden = false;
+    a.textContent = e && e.name === "NotAllowedError"
+      ? "La caméra est refusée. Dans Réglages › Safari › Appareil photo, choisis Autoriser, puis recharge la page."
+      : "La caméra ne s'ouvre pas (" + (e && e.name) + "). Ferme les autres applications qui l'utilisent, puis réessaie.";
+    return;
+  }
+  $("autorisation").hidden = true;
+  ["compteur", "etat", "boutons"].forEach(id => $(id).hidden = false);
+  await autoriserMicro();
+  $("accueil").hidden = false;
+  await dire("Bonjour " + PRENOM_VOIX + " ! Appuie sur Commencer le jeu pour commencer.");
+};
+
+// ---------- 2. Commencer le jeu ----------
+$("commencer").onclick = () => {
+  $("commencer").hidden = true; $("fin").hidden = false;
+  cloche(); note("Commencer touché");
+  dire("C'est parti !");
+};
+
+// ---------- boutons de test ----------
+$("voix").onclick = () => dire("Bonjour " + PRENOM_VOIX + " ! Est-ce que la caméra marche toujours ?");
+$("son").onclick = cloche;
+
+// ---------- compteur ----------
+setInterval(() => {
+  if (!flux) return;
+  const tr = flux.getVideoTracks()[0];
+  if (v.currentTime === dernierT) figeDepuis += 0.5; else figeDepuis = 0;
+  dernierT = v.currentTime;
+  if (tr.readyState !== "live") arreter("la caméra est terminée");
+  else if (figeDepuis >= 3) arreter(tr.muted ? "l'iPhone a mis la caméra en pause (mute)" : "l'image ne bouge plus");
+  else if (arret && figeDepuis === 0) { note("l'image bouge de nouveau"); arret = null; }
+  const c = $("compteur");
+  if (arret) { c.className = "ko"; c.textContent = "Caméra arrêtée après " + arret.s + " s : " + arret.raison; }
+  else { const s = Math.floor((performance.now() - debut) / 1000); c.className = s >= 60 ? "ok" : ""; c.textContent = "📷 " + s + " s" + (s >= 60 ? " ✅" : ""); }
+  $("etat").textContent = "caméra : " + tr.readyState + (tr.muted ? " (muette)" : "") + " · " + v.videoWidth + "×" + v.videoHeight + (v.paused ? " · en pause" : "") + " · images : " + (images || "?") + " · micro : " + micro + "\n" + journal.join("\n");
+}, 500);
+</script>
+</body>
+</html>

@@ -22,14 +22,14 @@
 <body>
 <video id="video" playsinline muted autoplay></video>
 <canvas id="scene"></canvas>
-<div class="compteur" id="compteur"></div>
+<div class="compteur" id="compteur" style="background:none;-webkit-backdrop-filter:none;backdrop-filter:none"></div>
 <div id="but" hidden><span class="pastille" id="pastille"></span><span id="nomCouleur"></span></div>
 <button id="photo" hidden aria-label="C'est cette couleur">📸</button>
 <div id="etat"></div>
 <script src="commun.js"></script>
 <script>
 "use strict";
-versionJeu("v1");
+versionJeu("v2");
 /* Je dis une couleur ; Mayez cherche un objet de cette couleur, le met dans le rond et touche l'appareil photo.
    La page lit seulement le petit carré au centre de l'image, une fois, quand il touche le bouton. Rien n'est gardé. */
 const COULEURS = [
@@ -80,7 +80,6 @@ function boucle(n) {
   if (joue && tour < TOTAL) {
     const col = COULEURS[ordre[tour]], cx = W / 2, cy = H / 2, r = W * 0.17 * (1 + Math.sin(temps * 3) * 0.04);
     // assombrir autour du rond pour qu'on le voie bien
-    x.fillStyle = "rgba(0,0,0,.28)"; x.beginPath(); x.rect(0, 0, W, H); x.arc(cx, cy, r * 1.05, 0, 7, true); x.fill();
     x.lineWidth = 10; x.strokeStyle = col.hex; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
     x.lineWidth = 3; x.strokeStyle = "rgba(255,255,255,.9)"; x.beginPath(); x.arc(cx, cy, r + 9, 0, 7); x.stroke();
     // petites étoiles qui tournent autour

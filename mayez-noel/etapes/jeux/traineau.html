@@ -15,7 +15,7 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
-versionJeu("v4");
+versionJeu("v5");
 /* Le traîneau du Père Noël glisse sur la neige (on le voit de derrière). Il laisse deux traces.
    Les cadeaux sont posés sur la neige devant lui : il passe dessus, le cadeau saute dans le traîneau et s'empile.
    Tout est dessiné en formes : l'iPhone ne dessine pas les emojis dans une toile. */
@@ -180,7 +180,13 @@ function dessinerTraces(s) {
 let pauseVol = 0, dernierLutin = -99, lutinsAnnonces = false, voleurs = [];
 let objets = [], sauts = [], pris = 0, joue = false, fini = false, prochain = 0, temps = 0, avant = performance.now(), vitesse = 0.32;
 let gamma = null, zeroGamma = null, doigt = 0;
-addEventListener("deviceorientation", e => { if (e.gamma == null || !Number.isFinite(e.gamma)) return; gamma = gamma == null ? e.gamma : gamma * 0.8 + e.gamma * 0.2; });
+// pencher à droite ou à gauche, quelle que soit la façon de tenir le téléphone (vers soi, à plat, debout) :
+// on mesure de combien le bord droit du téléphone descend, avec les deux angles beta et gamma
+addEventListener("deviceorientation", e => {
+  if (e.gamma == null || !Number.isFinite(e.gamma) || !Number.isFinite(e.beta)) return;
+  const r = Math.PI / 180, penche = Math.asin(Math.max(-1, Math.min(1, Math.sin(e.gamma * r) * Math.cos(e.beta * r)))) / r;
+  gamma = gamma == null ? penche : gamma * 0.8 + penche * 0.2;
+});
 const viseDoigt = e => { trn.vise = Math.max(-0.62, Math.min(0.62, (e.clientX / W - 0.5) / 0.46)); doigt = performance.now(); };
 c.addEventListener("pointerdown", viseDoigt);
 c.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && !e.buttons) return; viseDoigt(e); });

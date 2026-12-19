@@ -14,10 +14,10 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
-versionJeu("v4");
+versionJeu("v5");
 const TOTAL = 30;
 const NOMBRES30 = Array.from({ length: 30 }, (_, i) => "n" + (i + 1));
-Son.charger(["boules_intro", "boules_fin", "boules_rate", "dame_visee", "dame_arrive", ...NOMBRES30]);
+Son.charger(["boules_intro", "boules_fin", "boules_rate", "pn_vise", "pn_arrive", ...NOMBRES30]);
 const c = $("scene"), x = c.getContext("2d");
 let W = 0, H = 0, R = 1;
 function taille() { R = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * R; c.height = H * R; x.setTransform(R, 0, 0, R, 0, 0); }
@@ -93,38 +93,39 @@ function bonhomme(px, py, s, o) {
   x.restore();
 }
 
-/* ---------- la vieille dame qui se promène (à ne pas viser) ---------- */
-function vieilleDame(px, py, s, o) {
+/* ---------- le Père Noël qui se promène (à ne pas viser) ---------- */
+function vieilleDame(px, py, s, o) {   // (le nom est resté : c'était la vieille dame avant)
   x.save(); x.translate(px, py);
   const fache = o.etat === "touche";
-  // manteau violet
-  const g = x.createLinearGradient(0, -s * 0.95, 0, 0); g.addColorStop(0, "#8e5bb5"); g.addColorStop(1, "#5e3a85");
-  x.fillStyle = g; x.beginPath(); x.moveTo(-s * 0.42, 0); x.quadraticCurveTo(-s * 0.4, -s * 0.7, -s * 0.2, -s * 0.85); x.lineTo(s * 0.2, -s * 0.85); x.quadraticCurveTo(s * 0.4, -s * 0.7, s * 0.42, 0); x.closePath(); x.fill();
-  x.fillStyle = "#ffd54a"; [-0.6, -0.4, -0.2].forEach(k => { x.beginPath(); x.arc(0, s * k, s * 0.03, 0, 7); x.fill(); });
-  // châle rose
-  x.fillStyle = "#f48fb1"; x.beginPath(); x.moveTo(-s * 0.3, -s * 0.85); x.quadraticCurveTo(0, -s * 0.55, s * 0.3, -s * 0.85); x.quadraticCurveTo(0, -s * 0.72, -s * 0.3, -s * 0.85); x.fill();
-  x.beginPath(); x.ellipse(0, -s * 0.86, s * 0.3, s * 0.08, 0, 0, 7); x.fill();
-  // bras : panier, ou le doigt qui dit « non non »
-  x.strokeStyle = "#7b4aa3"; x.lineWidth = s * 0.09; x.lineCap = "round";
-  x.beginPath(); x.moveTo(-s * 0.3, -s * 0.7); x.lineTo(-s * 0.42, -s * 0.42); x.stroke();
-  x.fillStyle = "#a1887f"; x.beginPath(); x.ellipse(-s * 0.45, -s * 0.33, s * 0.15, s * 0.1, 0, 0, Math.PI); x.fill(); x.strokeStyle = "#a1887f"; x.lineWidth = s * 0.025; x.beginPath(); x.arc(-s * 0.45, -s * 0.33, s * 0.13, Math.PI, 0); x.stroke();
-  x.fillStyle = "#e53935"; x.beginPath(); x.arc(-s * 0.5, -s * 0.36, s * 0.045, 0, 7); x.arc(-s * 0.4, -s * 0.37, s * 0.04, 0, 7); x.fill();
-  x.strokeStyle = "#7b4aa3"; x.lineWidth = s * 0.09;
-  if (fache) { const d = Math.sin(o.age * 14) * 0.25; x.save(); x.translate(s * 0.3, -s * 0.7); x.rotate(-1.4 + d); x.beginPath(); x.moveTo(0, 0); x.lineTo(s * 0.3, 0); x.stroke(); x.fillStyle = "#f5d0b5"; x.beginPath(); x.arc(s * 0.34, 0, s * 0.05, 0, 7); x.fill(); x.fillRect(s * 0.36, -s * 0.015, s * 0.1, s * 0.03); x.restore(); }
-  else { x.beginPath(); x.moveTo(s * 0.3, -s * 0.7); x.lineTo(s * 0.4, -s * 0.42); x.stroke(); x.fillStyle = "#f5d0b5"; x.beginPath(); x.arc(s * 0.41, -s * 0.38, s * 0.05, 0, 7); x.fill(); }
-  // tête
-  x.fillStyle = "#f5d0b5"; x.beginPath(); x.arc(0, -s * 1.08, s * 0.22, 0, 7); x.fill();
-  x.fillStyle = "rgba(255,120,120,.4)"; x.beginPath(); x.arc(-s * 0.12, -s * 1.02, s * 0.045, 0, 7); x.arc(s * 0.12, -s * 1.02, s * 0.045, 0, 7); x.fill();
-  // cheveux gris et chignon
-  x.fillStyle = "#e0e0e0"; x.beginPath(); x.arc(0, -s * 1.15, s * 0.22, Math.PI * 1.05, Math.PI * 1.95); x.fill(); x.beginPath(); x.arc(0, -s * 1.38, s * 0.1, 0, 7); x.fill();
-  x.fillStyle = "#bdbdbd"; x.beginPath(); x.arc(-s * 0.2, -s * 1.08, s * 0.06, 0, 7); x.arc(s * 0.2, -s * 1.08, s * 0.06, 0, 7); x.fill();
-  // lunettes rondes, yeux, bouche
-  x.strokeStyle = "#5d4037"; x.lineWidth = s * 0.018; x.beginPath(); x.arc(-s * 0.08, -s * 1.1, s * 0.055, 0, 7); x.moveTo(s * 0.135, -s * 1.1); x.arc(s * 0.08, -s * 1.1, s * 0.055, 0, 7); x.moveTo(-s * 0.025, -s * 1.1); x.lineTo(s * 0.025, -s * 1.1); x.stroke();
-  x.fillStyle = "#3e2723"; x.beginPath(); x.arc(-s * 0.08, -s * 1.1, s * 0.018, 0, 7); x.arc(s * 0.08, -s * 1.1, s * 0.018, 0, 7); x.fill();
-  if (fache) { x.beginPath(); x.moveTo(-s * 0.14, -s * 1.2); x.lineTo(-s * 0.03, -s * 1.17); x.moveTo(s * 0.14, -s * 1.2); x.lineTo(s * 0.03, -s * 1.17); x.stroke(); x.beginPath(); x.ellipse(0, -s * 0.97, s * 0.04, s * 0.03, 0, 0, 7); x.fill(); }
-  else { x.beginPath(); x.arc(0, -s * 1.0, s * 0.07, 0.3, Math.PI - 0.3); x.stroke(); }
-  // neige sur elle quand elle a été visée
-  if (fache) { x.fillStyle = "rgba(255,255,255,.95)"; [[-0.1, -1.3, 0.08], [0.05, -1.33, 0.07], [0.15, -1.27, 0.06], [-0.2, -0.86, 0.06]].forEach(([a, b, r]) => { x.beginPath(); x.arc(s * a, s * b, s * r, 0, 7); x.fill(); }); }
+  // manteau rouge, bordure blanche, ceinture noire à boucle dorée
+  const g = x.createLinearGradient(-s * 0.45, 0, s * 0.45, 0); g.addColorStop(0, "#b71c1c"); g.addColorStop(0.5, "#e53935"); g.addColorStop(1, "#b71c1c");
+  x.fillStyle = g; x.beginPath(); x.moveTo(-s * 0.48, 0); x.quadraticCurveTo(-s * 0.5, -s * 0.72, -s * 0.24, -s * 0.86); x.lineTo(s * 0.24, -s * 0.86); x.quadraticCurveTo(s * 0.5, -s * 0.72, s * 0.48, 0); x.closePath(); x.fill();
+  x.fillStyle = "#ffffff"; x.fillRect(-s * 0.06, -s * 0.84, s * 0.12, s * 0.84); x.beginPath(); x.ellipse(0, -s * 0.02, s * 0.5, s * 0.07, 0, 0, 7); x.fill();
+  x.fillStyle = "#212121"; x.fillRect(-s * 0.47, -s * 0.38, s * 0.94, s * 0.1);
+  x.strokeStyle = "#ffd54a"; x.lineWidth = s * 0.025; x.strokeRect(-s * 0.08, -s * 0.385, s * 0.16, s * 0.11);
+  // bras : sac de cadeaux, ou le doigt qui dit « non non »
+  x.strokeStyle = "#d32f2f"; x.lineWidth = s * 0.11; x.lineCap = "round";
+  x.beginPath(); x.moveTo(-s * 0.32, -s * 0.72); x.lineTo(-s * 0.48, -s * 0.44); x.stroke();
+  x.fillStyle = "#8d6e63"; x.beginPath(); x.ellipse(-s * 0.56, -s * 0.36, s * 0.18, s * 0.2, -0.3, 0, 7); x.fill();
+  x.fillStyle = "#e53935"; x.fillRect(-s * 0.62, -s * 0.6, s * 0.1, s * 0.08); x.fillStyle = "#1e88e5"; x.fillRect(-s * 0.52, -s * 0.62, s * 0.08, s * 0.08);
+  x.fillStyle = "#ffffff"; x.beginPath(); x.arc(-s * 0.48, -s * 0.44, s * 0.06, 0, 7); x.fill();
+  x.strokeStyle = "#d32f2f"; x.lineWidth = s * 0.11;
+  if (fache) { const d = Math.sin(o.age * 14) * 0.25; x.save(); x.translate(s * 0.32, -s * 0.72); x.rotate(-1.4 + d); x.beginPath(); x.moveTo(0, 0); x.lineTo(s * 0.3, 0); x.stroke(); x.fillStyle = "#ffffff"; x.beginPath(); x.arc(s * 0.36, 0, s * 0.06, 0, 7); x.fill(); x.fillRect(s * 0.38, -s * 0.018, s * 0.1, s * 0.036); x.restore(); }
+  else { x.beginPath(); x.moveTo(s * 0.32, -s * 0.72); x.lineTo(s * 0.46, -s * 0.44); x.stroke(); x.fillStyle = "#ffffff"; x.beginPath(); x.arc(s * 0.47, -s * 0.4, s * 0.06, 0, 7); x.fill(); }
+  // tête : visage, grande barbe blanche, moustache, nez rouge
+  x.fillStyle = "#f5d0b5"; x.beginPath(); x.arc(0, -s * 1.1, s * 0.22, 0, 7); x.fill();
+  x.fillStyle = "#ffffff"; x.beginPath(); x.moveTo(-s * 0.25, -s * 1.08); x.quadraticCurveTo(-s * 0.28, -s * 0.7, 0, -s * 0.66); x.quadraticCurveTo(s * 0.28, -s * 0.7, s * 0.25, -s * 1.08); x.quadraticCurveTo(0, -s * 0.92, -s * 0.25, -s * 1.08); x.fill();
+  x.beginPath(); x.ellipse(-s * 0.08, -s * 1.0, s * 0.1, s * 0.045, 0.2, 0, 7); x.ellipse(s * 0.08, -s * 1.0, s * 0.1, s * 0.045, -0.2, 0, 7); x.fill();
+  x.fillStyle = "#ef9a9a"; x.beginPath(); x.arc(0, -s * 1.05, s * 0.045, 0, 7); x.fill();
+  x.fillStyle = "rgba(255,120,120,.45)"; x.beginPath(); x.arc(-s * 0.14, -s * 1.06, s * 0.04, 0, 7); x.arc(s * 0.14, -s * 1.06, s * 0.04, 0, 7); x.fill();
+  x.fillStyle = "#3e2723"; x.strokeStyle = "#3e2723"; x.lineWidth = s * 0.02;
+  if (fache) { x.beginPath(); x.arc(-s * 0.08, -s * 1.13, s * 0.025, 0, 7); x.arc(s * 0.08, -s * 1.13, s * 0.025, 0, 7); x.fill(); x.beginPath(); x.moveTo(-s * 0.14, -s * 1.22); x.lineTo(-s * 0.03, -s * 1.19); x.moveTo(s * 0.14, -s * 1.22); x.lineTo(s * 0.03, -s * 1.19); x.stroke(); x.fillStyle = "#5d1a1a"; x.beginPath(); x.ellipse(0, -s * 0.93, s * 0.05, s * 0.04, 0, 0, 7); x.fill(); }
+  else { x.beginPath(); x.arc(-s * 0.08, -s * 1.13, s * 0.03, Math.PI + 0.3, -0.3); x.stroke(); x.beginPath(); x.arc(s * 0.08, -s * 1.13, s * 0.03, Math.PI + 0.3, -0.3); x.stroke(); }
+  // bonnet rouge à pompon
+  x.fillStyle = "#e53935"; x.beginPath(); x.moveTo(-s * 0.23, -s * 1.2); x.quadraticCurveTo(-s * 0.05, -s * 1.62, s * 0.34, -s * 1.5); x.quadraticCurveTo(s * 0.2, -s * 1.34, s * 0.23, -s * 1.2); x.fill();
+  x.fillStyle = "#ffffff"; x.beginPath(); x.ellipse(0, -s * 1.2, s * 0.26, s * 0.065, 0, 0, 7); x.fill(); x.beginPath(); x.arc(s * 0.35, -s * 1.5, s * 0.07, 0, 7); x.fill();
+  // neige sur lui quand il a été visé
+  if (fache) { x.fillStyle = "rgba(255,255,255,.95)"; [[-0.1, -1.32, 0.08], [0.06, -1.36, 0.07], [0.18, -1.28, 0.06], [-0.25, -0.86, 0.07]].forEach(([a, b, r]) => { x.beginPath(); x.arc(s * a, s * b, s * r, 0, 7); x.fill(); }); }
   x.restore();
 }
 /* ---------- le jeu ---------- */
@@ -137,10 +138,10 @@ function nouveau() {
   const libres = TROUS.map((t, i) => i).filter(i => !bons.some(b => b.trou === i));
   if (!libres.length) return;
   const i = unDe(libres);
-  // la vieille dame vient à coup sûr quand il a 3, 6 et 8 points (une fois pour chacun)
+  // le Père Noël passe à coup sûr quand il a 3, 6 et 8 points (une fois pour chacun)
   const palier = [4, 9, 14, 19, 24, 28].find(k => touches >= k && !damesVues.has(k));
   const dame = palier != null && !bons.some(b => b.dame);
-  if (dame) { damesVues.add(palier); derniereDame = temps; if (!dameAnnoncee) { dameAnnoncee = true; Son.dire("dame_arrive"); } }
+  if (dame) { damesVues.add(palier); derniereDame = temps; if (!dameAnnoncee) { dameAnnoncee = true; Son.dire("pn_arrive"); } }
   bons.push({ trou: i, monte: 0, age: 0, vie: dame ? hasard(3.2, 4) : hasard(2.6, 3.6) * (1 - touches / TOTAL * 0.4), etat: "sort", dame, echarpe: unDe(ECHARPES), penche: 0, chapeau: { x: 0, y: 0, r: 0, vx: 0, vy: 0 } });
 }
 function position(b) { const [u, v] = TROUS[b.trou], s = Math.min(W * 0.2, H * 0.13) * (0.75 + v * 0.45); return { px: u * W, py: v * H, s }; }
@@ -162,7 +163,7 @@ function impact(b) {
     cible.etat = "touche"; cible.age = 0; cible.vie = 2.2;
     touches = Math.max(0, touches - 1); majCompteur();
     Fete.eclat(b.x1, b.y1, 20, ["#ffffff", "#e3f2fd"]); Son.pouf(); Son.rate();
-    Son.dire("dame_visee"); return;
+    Son.dire("pn_vise"); return;
   }
   cible.etat = "touche"; cible.age = 0; cible.chapeau.vx = hasard(-1.2, 1.2); cible.chapeau.vy = -3.2; touches++; majCompteur();
   Fete.eclat(b.x1, b.y1, 30, ["#ffffff", "#e3f2fd", "#bbdefb", "#ffd54a"]); Son.pouf(); Son.clochette(touches);
@@ -213,7 +214,7 @@ requestAnimationFrame(boucle);
 
 accueil({
   titre: "La bataille de boules de neige", emoji: "⛄",
-  texte: "Les bonshommes de neige sortent de derrière les buttes. Touche-les vite pour leur lancer une boule de neige !",
+  texte: "Les bonshommes de neige sortent de derrière les buttes. Touche-les vite pour leur lancer une boule de neige ! Attention, ne vise pas le Père Noël.",
   demarrer: async () => { Son.musique(); await Son.dire("boules_intro"); await pause(500); joue = true; prochain = temps + 0.8; }
 });
 </script>

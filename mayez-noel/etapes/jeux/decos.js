@@ -79,8 +79,15 @@ const Decos = (() => {
     x.fillStyle = "rgba(255,255,255,.6)"; x.beginPath(); x.ellipse(-s * 0.25, -s * 0.2, s * 0.08, s * 0.05, -0.6, 0, 7); x.fill();
     x.restore();
   }
+  function etoile(x, R) {   // petite étoile dorée à accrocher
+    const r = R * 1.25; x.save(); x.shadowColor = "rgba(255,213,74,.9)"; x.shadowBlur = 8;
+    const g = x.createLinearGradient(0, -r, 0, r); g.addColorStop(0, "#fff59d"); g.addColorStop(1, "#ffb300");
+    x.fillStyle = g; x.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, a = i / 10 * Math.PI * 2 - Math.PI / 2; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill();
+    x.shadowBlur = 0; x.strokeStyle = "#fff8e1"; x.lineWidth = Math.max(1.2, r * 0.08); x.stroke(); x.restore();
+  }
   function dessiner(x, forme, col, R) {
     if (forme === "flocon") flocon(x, R);
+    else if (forme === "etoile") etoile(x, R);
     else if (forme === "biscuit") biscuit(x, R);
     else if (forme === "cloche") cloche(x, R);
     else if (forme === "noeud") noeud(x, R);
@@ -94,5 +101,13 @@ const Decos = (() => {
   const CLE = "mayez-collection";
   function lire() { try { const c = JSON.parse(localStorage.getItem(CLE) || "null"); if (c && Array.isArray(c.objets)) return c; } catch (e) {} return { objets: [] }; }
   function ecrire(c) { try { localStorage.setItem(CLE, JSON.stringify(c)); } catch (e) {} }
-  return { dessiner, ACCESSOIRES, COULEURS, lire, ecrire };
+  // « Mon sapin » : le sapin de Mayez, gardé dans le téléphone (monté ou pas, décorations posées et leur place)
+  // et la réserve : ce qu'il a ramassé et pas encore accroché
+  const CLE_SAPIN = "mayez-mon-sapin", CLE_RESERVE = "mayez-reserve";
+  function monSapin() { try { const m = JSON.parse(localStorage.getItem(CLE_SAPIN) || "null"); if (m && Array.isArray(m.poses)) return m; } catch (e) {} return { monte: false, poses: [] }; }
+  function garderSapin(m) { try { localStorage.setItem(CLE_SAPIN, JSON.stringify(m)); } catch (e) {} }
+  function reserve() { try { const r = JSON.parse(localStorage.getItem(CLE_RESERVE) || "null"); if (Array.isArray(r)) return r; } catch (e) {} return []; }
+  function garderReserve(r) { try { localStorage.setItem(CLE_RESERVE, JSON.stringify(r)); } catch (e) {} }
+  function ajouterReserve(o) { const r = reserve(); r.push({ forme: o.forme, col: o.col || "" }); garderReserve(r); }
+  return { dessiner, ACCESSOIRES, COULEURS, lire, ecrire, monSapin, garderSapin, reserve, garderReserve, ajouterReserve };
 })();

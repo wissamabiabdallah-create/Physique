@@ -13,7 +13,7 @@
 <script src="commun.js"></script>
 <script>
 "use strict";
-versionJeu("v4");
+versionJeu("v5");
 /* Construis le sapin : Mayez glisse le tronc, puis les branches de la plus grande (en bas) à la plus petite (en haut),
    puis les décorations (boules, flocons, bonhommes en pain d'épice), puis l'étoile. Le contour montre où va chaque morceau. La voix ne parle que s'il se trompe.
    Dans le panier, les trois branches gardent leurs vraies tailles (même échelle). Tout est dessiné en formes. */
@@ -157,30 +157,52 @@ async function suivante() {
   placerPieces();   // pas de consigne : le contour et le morceau qui brille le guident ; la voix ne parle que s'il se trompe
 }
 // où les boules peuvent aller : sur le vert du sapin
-function surLeSapin(px, py) {
+// le vert du sapin : sa demi-largeur à la hauteur py (0 en dehors)
+function largeurSapin(py) {
+  let l0 = 0;
   for (const id of ["grande", "moyenne", "petite"]) {
     const e = ETAGES[id], cy = BASE - (e.y + e.h * 0.5) * U, l = e.l * U, h = e.h * U;
-    const rel = (py - (cy - h * 0.75)) / (h * 1.15); if (rel < 0.15 || rel > 1) continue;
-    if (Math.abs(px - CX) < l * rel * 0.85) return true;
+    const haut = cy - h * 0.75, bord = cy + h * 0.42, bas = cy + h * 0.58;
+    if (py < haut || py > bas) continue;
+    l0 = Math.max(l0, py <= bord ? l * (py - haut) / (bord - haut) : l * 0.92);
   }
-  return false;
+  return l0;
 }
+// où accrocher une décoration lâchée près du sapin : le point du vert le plus proche (null si trop loin)
+function accroche(px, py) {
+  const eh = ETAGES.petite, eb = ETAGES.grande;
+  const yMin = BASE - (eh.y + eh.h * 0.5) * U - eh.h * U * 0.45, yMax = BASE - (eb.y + eb.h * 0.5) * U + eb.h * U * 0.5;
+  let mieux = null, d0 = 1e9;
+  for (let y = yMin; y <= yMax; y += 3) {
+    const l = largeurSapin(y) * 0.9; if (l < 4) continue;
+    const x = Math.max(CX - l, Math.min(CX + l, px)), d = Math.hypot(x - px, y - py);
+    if (d < d0) { d0 = d; mieux = { x, y }; }
+  }
+  return mieux && d0 < Math.max(70, 18 * U) ? mieux : null;
+}
+const enDecoration = () => attendu() === "boules" || attendu() === "etoile";
 function prendre(e) {
-  if (!joue || fin || Son.occupe(200)) return;
+  if (!joue || fin) return;
+  const deco = enDecoration();
+  if (!deco && Son.occupe(200)) return;
   const px = e.clientX, py = e.clientY;
-  const libres = pieces.filter(p => !p.pose && !p.cache);
+  // pendant la décoration, il peut aussi reprendre une décoration déjà accrochée pour la déplacer
+  const libres = pieces.filter(p => !p.cache && (!p.pose || (deco && p.type === "boule")));
   let mieux = null, d0 = 1e9;
   for (const p of libres) { const d = Math.hypot(p.x - px, p.y - py); if (d < d0) { d0 = d; mieux = p; } }
-  if (mieux && d0 < Math.max(60, 16 * U)) { tenu = mieux; tenu.tient = true; tenu.dx = tenu.x - px; tenu.dy = tenu.y - py; Son.note(660, 0.06, 0, "triangle", 0.05); }
+  if (mieux && d0 < Math.max(60, 16 * U)) { tenu = mieux; tenu.tient = true; if (tenu.type === "boule") tenu.pose = false; tenu.dx = tenu.x - px; tenu.dy = tenu.y - py; Son.note(660, 0.06, 0, "triangle", 0.05); }
 }
 c.addEventListener("pointerdown", prendre);
 c.addEventListener("pointermove", e => { if (!tenu) return; tenu.x = e.clientX + tenu.dx; tenu.y = e.clientY + tenu.dy; });
 addEventListener("pointerup", async () => {
   if (!tenu) return; const p = tenu; tenu = null; p.tient = false;
   const bonType = p.type === "boule" ? attendu() === "boules" : p.id === attendu() || (p.type === "etoile" && attendu() === "etoile");
-  if (p.type === "boule") {
-    if (bonType && surLeSapin(p.x, p.y)) { p.pose = true; Son.clochette(pieces.filter(q => q.type === "boule" && q.pose).length % 8); Fete.eclat(p.x, p.y, 10, [p.forme === "biscuit" ? "#ffd54a" : p.col, "#fff"]); placerPieces(); if (pieces.filter(q => q.type === "boule").every(q => q.pose)) { await Son.dire("bravo"); suivante(); } }
-    else { placerPieces(); Son.rate(); if (bonType) Son.dire("sapin_boules"); }
+  if (p.type === "boule") {   // décoration : libre, sans voix ni blocage ; accrochée au point du sapin le plus proche
+    const a = accroche(p.x, p.y), etaitPosee = p.pose;
+    if (a) { p.x = a.x; p.y = a.y; p.pose = true; Son.clochette(pieces.filter(q => q.type === "boule" && q.pose).length % 8); Fete.eclat(p.x, p.y, 10, [p.forme === "biscuit" ? "#ffd54a" : p.col, "#fff"]); }
+    else { p.pose = false; Son.note(440, 0.08, 0, "sine", 0.04); }   // posée loin du sapin : elle retourne doucement dans le panier
+    placerPieces();
+    if (!etaitPosee && attendu() === "boules" && pieces.filter(q => q.type === "boule").every(q => q.pose)) { Son.dire("bravo"); suivante(); }
     return;
   }
   if (p.panier && Math.hypot(p.x - p.panier.x, p.y - p.panier.y) < 25) { placerPieces(); return; }   // juste touché, pas déplacé : rien à dire

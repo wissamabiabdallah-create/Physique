@@ -243,7 +243,7 @@ function cacherSapin() {
   sapin.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
   sapin.userData.taille = 0.87 * h; sapin.userData.ne = horloge;
   scene.add(sapin); phase = "cache"; vuDepuis = 0; derniereAide = horloge;
-  note("sapin caché à " + cote + " (téléphone à " + camera.position.y.toFixed(1) + " u du sol)"); bandeau("🎄 Un sapin est caché ! Cherche-le");
+  note("sapin apparu à " + cote + " (téléphone à " + camera.position.y.toFixed(1) + " u du sol)"); bandeau("🎄 Un sapin est apparu ! Cherche-le");
   noteSon(1568, 0.4, 0, "triangle", 0.06); noteSon(2093, 0.5, 0.12, "triangle", 0.06);
   (async () => { await dire("chasse_cache"); if (phase === "cache" && !aLEcran) aide(); })();
 }
@@ -393,7 +393,7 @@ async function gagnerAccessoire() {
   if (!chasse) return;   // il est revenu à l'accueil pendant ce temps
   if (trouves >= NB_SAPINS) { finChasse(); return; }
   phase = "marche"; tempsMarche = 0; prochainMoment = 0;
-  bandeau("🚶 Marche dans la maison, un autre sapin va se cacher"); dire("chasse_marche");
+  bandeau("🚶 Marche dans la maison, un autre sapin va apparaître"); dire("chasse_marche");
 }
 function finChasse() {
   garderPartie(true); phase = "fin"; chasse = false; enleverDeco(); $("fleche").hidden = true;

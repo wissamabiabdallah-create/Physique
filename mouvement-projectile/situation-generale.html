@@ -242,6 +242,7 @@ canvas#scene{touch-action:none;-webkit-user-select:none;user-select:none;-webkit
           <label class="bascule"><input type="checkbox" id="optAcc"> Vecteur accélération</label>
           <label class="bascule"><input type="checkbox" id="optSommet"> Sommet et chute</label>
           <label class="bascule"><input type="checkbox" id="optGarder"> Garder les essais</label>
+          <label class="bascule large"><input type="checkbox" id="optFleche"> Flèche et portée</label>
         </div>
         <div class="modele">
           <span>Vitesse de lecture</span>
@@ -323,7 +324,7 @@ const PROJETS={
   saut:{x0:0,y0:1.0,v0:6,alpha:22,obst:false,xo:3,ho:1,cible:true,xc:4.2,yc:0.5,
     note:"<b>Saut en longueur</b> : G part à 1,00 m ; la cible marque G à la réception (0,50 m) pour le record de 4,20 m."}
 };
-const etat={phase:"pret",t:0,run:null,lecture:1,grille:true,chrono:true,vect:false,acc:false,sommet:false,garder:false,
+const etat={phase:"pret",t:0,run:null,lecture:1,grille:true,chrono:true,vect:false,acc:false,sommet:false,fleche:false,garder:false,
   gardes:[],nbTirs:0,nbOk:0,histo:[],curX:5,graphe:"vit",confettis:[],eqVisible:false,vue:null,bornesPrec:null,drag:null};
 
 /* ---------------- physique (solution exacte, sans air) ---------------- */
@@ -380,7 +381,7 @@ function ajusterVue(){
   let H=(W-mG-mD)*spY/spX+mH+mB; H=Math.max(W*rMin,Math.min(W*rMax,H));
   const echelle=Math.min((W-mG-mD)/spX,(H-mH-mB)/spY);
   spX=(W-mG-mD)/echelle; spY=(H-mH-mB)/echelle;
-  const X0=b.x0-((b.x1-b.x0)*0.04+0.25), Y0=-20/echelle;
+  const X0=b.x0-((b.x1-b.x0)*0.04+0.25), Y0=-30/echelle;
   let pas=PAS[PAS.length-1]; for(const s of PAS){if(s*echelle>=(mobile?42:52)){pas=s;break;}}
   etat.vue={X0,Y0,X1:X0+spX,Y1:Y0+spY,echelle,mG,mB,mH,pas,H};
   if(Math.abs(cv.height/dpr-H)>0.5||cv.width!==Math.round(W*dpr)){Hh=H;cv.style.height=H+"px";cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
@@ -504,6 +505,20 @@ function dessinerScene(){
     if(!enVol||etat.t>=r.tFin){const F=r.fin,X=px(F.x),Y=py(F.y);cx.beginPath();cx.arc(X,Y,5,0,7);cx.fillStyle=c;cx.fill();
       etiquette(r.ev.type==="sol"?`chute : x = ${fr(F.x)} m`:`choc : y = ${fr(F.y)} m`,X,Y-16,c);}
   }
+  // flèche et portée
+  if(r&&etat.fleche){
+    const c=C["--cote"], ys=py(0);
+    const S=r.sommet||{x:r.p.x0,y:r.p.y0,t:0};
+    if(tC>=S.t&&S.y>0){const X=px(S.x)+9;
+      fleche(X,ys-1,X,py(S.y)+1,c,1.8,8,true);
+      ligne(px(S.x),py(S.y),X+4,py(S.y),c,1,[2,3]);
+      etiquette(`flèche : ${fr(S.y)} m`,X+6,(ys+py(S.y))/2,c,"left");}
+    const finie=!enVol||etat.t>=r.tFin;
+    if(finie&&r.ev.type==="sol"&&r.tFin>0){const Y=ys+34,X1=px(r.p.x0),X2=px(r.fin.x);
+      fleche(X1,Y,X2,Y,c,1.8,8,true);
+      ligne(X1,ys+2,X1,Y+5,c,1,[2,3]);ligne(X2,ys+2,X2,Y+5,c,1,[2,3]);
+      etiquette(`portée : ${fr(r.fin.x-r.p.x0)} m`,(X1+X2)/2,Y+13,c);}
+  }
   // règle verticale
   const xr=etat.curX, c2=C["--accent-2"];
   if(xr>=etat.vue.X0&&xr<=etat.vue.X1){ligne(px(xr),py(0)+4,px(xr),10,c2,1.5,[3,4],"butt");cx.fillStyle=c2;cx.beginPath();cx.arc(px(xr),10,6,0,7);cx.fill();
@@ -612,6 +627,7 @@ function resultat(r){
   if(r.ev.type==="obstacle")return {txt:"Obstacle !",court:"Obstacle",ok:false,detail:`À l'abscisse de l'obstacle (<b>x = ${fr(r.p.xo)} m</b>), le projectile est à <b>y = ${fr(F.y)} m</b> : plus bas que le haut de l'obstacle (${fr(r.p.ho)} m).`};
   let d=`Le projectile arrive au sol en <b>x = ${fr(F.x)} m</b>, à <b>t = ${fr(F.t)} s</b>.`;
   if(r.sommet)d+=` Sommet de la trajectoire : <b>x = ${fr(r.sommet.x)} m</b> ; <b>y = ${fr(r.sommet.y)} m</b>.`;
+  if(etat.fleche)d+=` Flèche : <b>${fr(r.sommet?r.sommet.y:r.p.y0)} m</b> ; portée : <b>${fr(F.x-r.p.x0)} m</b>.`;
   if(r.p.obst&&r.p.xo>r.p.x0&&F.x>r.p.xo){const yo=yEnX(r,r.p.xo);if(yo!==null)d+=` Il passe au-dessus de l'obstacle à <b>y = ${fr(yo)} m</b>.`;}
   if(!r.cible)return {txt:"Au sol",court:"x = "+fr(F.x)+" m",ok:null,detail:d};
   const c=r.cible;
@@ -695,7 +711,7 @@ document.querySelectorAll("[data-projet]").forEach(b=>b.addEventListener("click"
   etat.gardes=[];etat.bornesPrec=null;rejouer();etat.bornesPrec=null;etat.curX=Math.round((P.cible?P.xc:5)*100)/100;
   majChamps();majEquations();ajusterVue();majCurseur(etat.curX);
 }));
-[["optGrille","grille"],["optChrono","chrono"],["optVect","vect"],["optAcc","acc"],["optSommet","sommet"]].forEach(([id,k])=>$(id).addEventListener("change",e=>{etat[k]=e.target.checked;}));
+[["optGrille","grille"],["optChrono","chrono"],["optVect","vect"],["optAcc","acc"],["optSommet","sommet"],["optFleche","fleche"]].forEach(([id,k])=>$(id).addEventListener("change",e=>{etat[k]=e.target.checked;}));
 $("optGarder").addEventListener("change",e=>{etat.garder=e.target.checked;if(!etat.garder)etat.gardes=[];if(etat.phase!=="vol")ajusterVue();});
 document.querySelectorAll("[data-lecture]").forEach(b=>b.addEventListener("click",()=>{etat.lecture=+b.dataset.lecture;document.querySelectorAll("[data-lecture]").forEach(z=>z.setAttribute("aria-pressed",z===b));}));
 document.querySelectorAll("[data-graphe]").forEach(b=>b.addEventListener("click",()=>{etat.graphe=b.dataset.graphe;document.querySelectorAll("[data-graphe]").forEach(z=>z.setAttribute("aria-pressed",z===b));dessinerGraphe();}));

@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Champ de gravitation — simulation</title>
+<style>
+:root{
+  --fond:#f6f8fb; --surface:#ffffff; --encre:#1c2a3b; --encre-douce:#55657a; --trait:#d6dde7;
+  --prune:#521753; --bleu:#0a5498; --cyan:#02a0da; --magenta:#b0156a; --jaune:#e0a800;
+  --astre:#e6f3fb; --astre-bord:#0a5498; --ligne:#7fa7cf; --sol:#8a6a3a; --grille:#9aa9b8;
+  --ui:"Gill Sans","Gill Sans MT","Seravek","Trebuchet MS",sans-serif;
+  --math:"Cambria","Cambria Math","STIX Two Text","Times New Roman",serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --fond:#10161f; --surface:#18212d; --encre:#e4ebf3; --encre-douce:#9fb0c3; --trait:#2c3a4b;
+    --prune:#d9a3dc; --bleu:#7db8ec; --cyan:#4cc6f2; --magenta:#f06aad; --jaune:#f2c84b;
+    --astre:#1d3550; --astre-bord:#7db8ec; --ligne:#4f7aa6; --sol:#c9a26b; --grille:#5d6e80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --fond:#10161f; --surface:#18212d; --encre:#e4ebf3; --encre-douce:#9fb0c3; --trait:#2c3a4b;
+  --prune:#d9a3dc; --bleu:#7db8ec; --cyan:#4cc6f2; --magenta:#f06aad; --jaune:#f2c84b;
+  --astre:#1d3550; --astre-bord:#7db8ec; --ligne:#4f7aa6; --sol:#c9a26b; --grille:#5d6e80;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--fond);color:var(--encre);font-family:var(--ui);font-size:17px;line-height:1.4}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 22px;border-bottom:1px solid var(--trait);background:var(--surface)}
+h1{margin:0;font-size:1.45rem;font-weight:600;color:var(--prune);letter-spacing:.01em}
+nav{display:flex;gap:4px;background:var(--fond);padding:4px;border-radius:12px;border:1px solid var(--trait)}
+nav button{font:inherit;font-size:.95rem;border:0;background:transparent;color:var(--encre-douce);padding:7px 14px;border-radius:9px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--surface);color:var(--bleu);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+nav button:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;padding:18px 22px;max-width:1400px;margin:0 auto}
+.scene{position:relative;background:var(--surface);border:1px solid var(--trait);border-radius:16px;overflow:hidden;aspect-ratio:16/10;align-self:start}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.saisi{cursor:grabbing}
+.astuce{position:absolute;left:14px;bottom:10px;margin:0;font-size:.85rem;color:var(--encre-douce);pointer-events:none}
+aside{display:flex;flex-direction:column;gap:14px}
+.bloc{background:var(--surface);border:1px solid var(--trait);border-radius:14px;padding:14px 16px}
+.bloc h2{margin:0 0 8px;font-size:1rem;font-weight:600;color:var(--bleu)}
+.mesure{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--trait)}
+.mesure:last-child{border-bottom:0}
+.mesure span:first-child{font-family:var(--math);font-style:italic;font-size:1.1rem}
+.mesure output{font-variant-numeric:tabular-nums;font-size:1.15rem;font-weight:600}
+.mesure output.fort{color:var(--magenta)}
+.formule{font-family:var(--math);font-size:1.15rem;text-align:center;margin:6px 0 2px}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px}
+.frac span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.vec{position:relative;display:inline-block}
+.vec::before{content:"";position:absolute;left:5%;right:0;top:-.12em;height:.5em;
+  background:linear-gradient(currentColor,currentColor) left 45%/88% 1px no-repeat;}
+.vec::after{content:"";position:absolute;right:-.06em;top:-.18em;border:0.18em solid transparent;border-left:0.28em solid currentColor;transform:translateY(-.02em)}
+label.bascule{display:flex;align-items:center;gap:10px;padding:4px 0;cursor:pointer}
+label.bascule input{width:20px;height:20px;accent-color:var(--bleu)}
+.curseur{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:4px 0}
+.curseur span{font-family:var(--math);font-style:italic}
+.curseur input{width:100%;accent-color:var(--bleu)}
+.curseur output{min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}
+.legende{display:grid;gap:6px;font-size:.92rem}
+.legende div{display:flex;align-items:center;gap:8px}
+.pastille{width:26px;height:4px;border-radius:2px;flex:none}
+.note{font-size:.88rem;color:var(--encre-douce);margin:6px 0 0}
+button.action{font:inherit;font-size:.95rem;border:1px solid var(--trait);background:var(--fond);color:var(--encre);border-radius:10px;padding:8px 12px;cursor:pointer}
+[hidden]{display:none!important}
+@media (max-width:860px){
+  main{grid-template-columns:1fr;padding:12px}
+  .scene{aspect-ratio:4/3}
+  header{padding:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.scene{background:#05080f}
+select{font:inherit;font-size:1rem;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--trait);background:var(--fond);color:var(--encre)}
+.planetes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.planetes button{font:inherit;font-size:.9rem;padding:7px 4px;border-radius:9px;border:1px solid var(--trait);background:var(--fond);color:var(--encre);cursor:pointer}
+.planetes button[aria-pressed="true"]{border-color:var(--bleu);color:var(--bleu);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--bleu)}
+.scene[data-mode="uniforme"] .astuce{top:10px;bottom:auto;left:auto;right:14px}
+.astuce{color:#c9d6e6;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Champ de gravitation</h1>
+  <nav role="tablist" aria-label="Situation étudiée">
+    <button role="tab" id="t-astre" aria-selected="true" data-mode="astre">Un astre</button>
+    <button role="tab" id="t-uniforme" aria-selected="false" data-mode="uniforme">Champ uniforme</button>
+    <button role="tab" id="t-deux" aria-selected="false" data-mode="deux">Deux astres</button>
+  </nav>
+</header>
+<main>
+  <section class="scene" aria-label="Zone de simulation">
+    <canvas id="c" tabindex="0" aria-label="Déplacez le point M avec la souris, le doigt ou les flèches du clavier"></canvas>
+    <p class="astuce" id="astuce">Déplacez le point M.</p>
+  </section>
+  <aside>
+    <div class="bloc" data-panneau="astre uniforme">
+      <h2>Astre</h2>
+      <div class="planetes" id="planetes" role="group" aria-label="Choix de l'astre"></div>
+      <div class="mesure" style="margin-top:8px"><span>R</span><output id="p-r">—</output></div>
+      <div class="mesure"><span>𝒢<sub>0</sub> (surface)</span><output id="p-g">—</output></div>
+    </div>
+    <div class="bloc" data-panneau="astre">
+      <h2>Au point M</h2>
+      <div class="mesure"><span>d</span><output id="a-d">—</output></div>
+      <div class="mesure"><span>h</span><output id="a-h">—</output></div>
+      <div class="mesure"><span>𝒢</span><output id="a-g" class="fort">—</output></div>
+      <p class="formule"><span class="vec">𝒢</span> = − <span class="frac"><span>G · M</span><span>d²</span></span> <span class="vec">u</span></p>
+      <p class="note">M : masse de l'astre ; d : distance à son centre ; h = d − R : altitude.</p>
+      <div class="curseur" style="margin-top:8px"><span style="font-style:normal;font-family:var(--ui)">Taille de la flèche</span><input type="range" id="echelle" min="1" max="6" step="0.5" value="2.5" aria-label="Taille de la flèche du vecteur champ"><output id="echelle-v">×2,5</output></div>
+    </div>
+    <div class="bloc" data-panneau="uniforme" hidden>
+      <h2>Au point M</h2>
+      <div class="mesure"><span>h</span><output id="u-h">—</output></div>
+      <div class="mesure"><span>g</span><output id="u-g" class="fort">—</output></div>
+      <div class="mesure"><span style="font-style:normal;font-family:var(--ui);font-size:1rem">écart avec la surface</span><output id="u-v">—</output></div>
+      <p class="note" id="u-note"></p>
+    </div>
+    <div class="bloc" data-panneau="deux" hidden>
+      <h2>Masses des astres</h2>
+      <div class="curseur"><span>m<sub>A</sub></span><input type="range" id="mA" min="1" max="10" step="1" value="6" aria-label="Masse de l'astre A"><output id="mA-v">6</output></div>
+      <div class="curseur"><span>m<sub>B</sub></span><input type="range" id="mB" min="1" max="10" step="1" value="2" aria-label="Masse de l'astre B"><output id="mB-v">2</output></div>
+      <p class="note">Masses en unités arbitraires. Les astres A et B se déplacent aussi.</p>
+    </div>
+    <div class="bloc" data-panneau="deux" hidden>
+      <h2>Au point M</h2>
+      <div class="mesure"><span>𝒢<sub>A</sub> / 𝒢<sub>B</sub></span><output id="d-r">—</output></div>
+      <p class="formule"><span class="vec">𝒢</span> = <span class="vec">𝒢</span><sub>A</sub> + <span class="vec">𝒢</span><sub>B</sub></p>
+      <p class="note">Le point marqué ✕ sur le segment [AB] est le seul où le champ total est nul.</p>
+    </div>
+    <div class="bloc">
+      <h2>Afficher</h2>
+      <label class="bascule"><input type="checkbox" id="o-lignes" checked> Lignes de champ</label>
+      <label class="bascule"><input type="checkbox" id="o-carte"> Carte des vecteurs champ</label>
+      <label class="bascule" data-panneau="deux" hidden><input type="checkbox" id="o-para" checked> Construction de la somme</label>
+      <label class="bascule" data-panneau="deux" hidden><input type="checkbox" id="o-int" checked> Intensité du champ (couleurs)</label>
+    </div>
+    <div class="bloc legende" id="legende"></div>
+    <button class="action" id="reinit">Réinitialiser</button>
+  </aside>
+</main>
+<script>
+(() => {
+  // ---------------------------------------------------------------- données
+  // rayon moyen (km) et intensité de la pesanteur à la surface (N/kg) ; Terre : valeurs du cours
+  const PLANETES = {
+    mercure: {nom: 'Mercure', R: 2440, g: 3.70, rendu: 'mercure', atm: null,
+      ciel: ['#000000', '#07070a'], sol: ['#9c8f84', '#5e5650'], clair: true, surface: 'Sol'},
+    venus: {nom: 'Vénus', R: 6052, g: 8.87, rendu: 'venus', atm: 'rgba(255,215,140,',
+      ciel: ['#b5732c', '#efc77c'], sol: ['#8a6a45', '#55402b'], clair: false, surface: 'Sol'},
+    terre: {nom: 'Terre', R: 6370, g: 9.80, rendu: 'terre', atm: 'rgba(110,170,255,',
+      ciel: ['#2a64b8', '#a9d4f6'], sol: ['#5f8f3c', '#355a22'], clair: false, surface: 'Sol'},
+    lune: {nom: 'Lune', R: 1737, g: 1.62, rendu: 'lune', atm: null,
+      ciel: ['#000000', '#06070b'], sol: ['#b1b1b1', '#6f6f6f'], clair: true, surface: 'Sol'},
+    mars: {nom: 'Mars', R: 3390, g: 3.71, rendu: 'mars', atm: 'rgba(235,150,110,',
+      ciel: ['#b98560', '#e9cba6'], sol: ['#b4532a', '#7a3417'], clair: false, surface: 'Sol'},
+    jupiter: {nom: 'Jupiter', R: 69911, g: 24.79, rendu: 'jupiter', atm: 'rgba(240,215,170,',
+      ciel: ['#6f84a8', '#e5d0aa'], sol: ['#d8b98a', '#a97e52'], clair: false, surface: 'Sommet des nuages'},
+    saturne: {nom: 'Saturne', R: 58232, g: 10.44, rendu: 'saturne', atm: 'rgba(240,225,180,',
+      ciel: ['#9a9174', '#efe3c3'], sol: ['#dcc596', '#b2955f'], clair: false, surface: 'Sommet des nuages'},
+    uranus: {nom: 'Uranus', R: 25362, g: 8.87, rendu: 'uranus', atm: 'rgba(170,230,240,',
+      ciel: ['#5aa7b6', '#c4ebef'], sol: ['#9fd6dc', '#6fb3bb'], clair: false, surface: 'Sommet des nuages'},
+    neptune: {nom: 'Neptune', R: 24622, g: 11.15, rendu: 'neptune', atm: 'rgba(120,170,255,',
+      ciel: ['#163579', '#4d7ccc'], sol: ['#3d6cc4', '#24489a'], clair: true, surface: 'Sommet des nuages'},
+  };
+  const ORDRE = ['mercure', 'venus', 'terre', 'lune', 'mars', 'jupiter', 'saturne', 'uranus', 'neptune'];
+  const ESP = {ligne: 'rgba(150,192,240,0.55)', grille: 'rgba(205,218,236,0.55)', texte: '#e8eef6', douce: '#a9b8c9',
+               magenta: '#ff5aa8', cyan: '#5fd3f7', bleu: '#8cc4f2', jaune: '#ffd24d', halo: 'rgba(5,8,15,0.85)'};
+
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const fmt = (x, n) => x.toLocaleString('fr-FR', {minimumFractionDigits: n, maximumFractionDigits: n});
+  let mode = 'astre', W = 0, H = 0, dpr = 1, saisi = null, planete = 'terre';
+  const etatInitial = () => ({
+    astre: {M: {x: .45, y: .36}},
+    uniforme: {M: {x: .6, y: .45}},
+    deux: {A: {x: .28, y: .62}, B: {x: .76, y: .55}, M: {x: .5, y: .2}, mA: 6, mB: 2}
+  });
+  let E = etatInitial();
+  const opt = {lignes: true, carte: false, para: true, intensite: true};
+  let survol = null;
+  let echelle = 2.5;
+  const MATH = 'Cambria, "Cambria Math", "STIX Two Text", "Times New Roman", serif';
+  const UI = getComputedStyle(document.body).fontFamily;
+
+  // ---------------------------------------------------------------- bruit 3D (rendu des astres)
+  function hash(i, j, k) { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }
+  function bruit(x, y, z) {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), fx = x - i, fy = y - j, fz = z - k;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+    const L = (a, b, t) => a + (b - a) * t;
+    return L(L(L(hash(i, j, k), hash(i + 1, j, k), u), L(hash(i, j + 1, k), hash(i + 1, j + 1, k), u), v),
+             L(L(hash(i, j, k + 1), hash(i + 1, j, k + 1), u), L(hash(i, j + 1, k + 1), hash(i + 1, j + 1, k + 1), u), v), w);
+  }
+  function fbm(x, y, z, oct = 5) { let s = 0, a = .5, f = 1; for (let o = 0; o < oct; o++) { s += a * bruit(x * f, y * f, z * f); f *= 2.03; a *= .5; } return s / (1 - Math.pow(.5, oct)); }
+  function graine(n) { return () => { n |= 0; n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function cratere(n, seed) {
+    const r = graine(seed), out = [];
+    for (let i = 0; i < n; i++) { const z = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - z * z); out.push([s * Math.cos(a), s * Math.sin(a), z, .04 + Math.pow(r(), 2) * .16]); }
+    return out;
+  }
+  const CRAT = {lune: cratere(55, 7), mercure: cratere(90, 11), b: cratere(45, 3)};
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+
+  function couleurPixel(type, x, y, z) {
+    // (x, y, z) : point de la sphère unité ; y vers le bas de l'écran
+    let c, spec = 0;
+    if (type === 'terre') {
+      const e = fbm(x * 1.7 + 3.1, y * 1.7 + .7, z * 1.7 + 5.3);
+      const glace = Math.abs(y) > .84 - .06 * bruit(x * 6, y * 6, z * 6);
+      if (glace) c = [236, 242, 247];
+      else if (e > .53) {
+        const v = fbm(x * 4 + 9, y * 4, z * 4, 4), sec = cl((e - .53) * 3.2 + (v - .5) * .8 + (Math.abs(y) < .35 ? .25 : 0));
+        c = mix([58, 112, 52], [150, 128, 78], sec);
+      } else { c = mix([34, 96, 170], [9, 38, 92], cl((.53 - e) * 2.6)); spec = 1; }
+      const n = fbm(x * 3.2 + 7, y * 4.6 + 1, z * 3.2 + 2, 5);
+      if (n > .56) { const a = cl((n - .56) * 4) * .9; c = mix(c, [250, 252, 255], a); spec *= 1 - a; }
+    } else if (type === 'mars') {
+      const e = fbm(x * 2.2 + 1, y * 2.2 + 4, z * 2.2, 5);
+      c = mix([214, 112, 66], [128, 48, 20], cl((e - .38) * 2.2));
+      if (y < -.86 + .05 * bruit(x * 8, y * 8, z * 8)) c = [240, 236, 232];
+    } else if (type === 'lune' || type === 'mercure' || type === 'b') {
+      const e = fbm(x * 2.4 + 2, y * 2.4, z * 2.4 + 6, 5);
+      let g = type === 'lune' ? 160 - (e > .55 ? 55 * cl((e - .55) * 5) : 0) + (e - .5) * 50 : 150 + (e - .5) * 60;
+      for (const [cx, cy, cz, r] of CRAT[type]) {
+        const d = Math.acos(cl(x * cx + y * cy + z * cz, -1, 1));
+        if (d < r * 1.15) { if (d < r * .82) g -= 22 * (1 - d / r); else if (d < r * 1.15) g += 18 * (1 - Math.abs(d - r) / (r * .33)); }
+      }
+      c = type === 'mercure' ? [g * 1.02, g * .95, g * .88] : type === 'b' ? [g * .95, g * .97, g * 1.02] : [g, g, g * 1.02];
+    } else if (type === 'venus') {
+      const e = fbm(x * 1.3, y * 4.2 + fbm(x * 2, y * 2, z * 2, 3) * 1.5, z * 1.3, 5);
+      c = mix([238, 214, 160], [190, 145, 82], cl((e - .35) * 1.8));
+    } else if (type === 'jupiter' || type === 'saturne') {
+      const sat = type === 'saturne';
+      const t = Math.sin(y * (sat ? 11 : 15) + 1.6 * (fbm(x * 2.5, y * 7, z * 2.5, 4) - .5) * (sat ? .6 : 1.4));
+      const pal = sat ? [[236, 220, 172], [205, 176, 118], [178, 146, 92]] : [[240, 228, 205], [205, 160, 112], [150, 98, 62]];
+      c = t > .3 ? mix(pal[0], pal[1], (1 - t) / .7 * .6) : mix(pal[1], pal[2], cl((.3 - t) / 1.3));
+      if (!sat) { const dx = (x - .28) / .17, dy = (y - .34) / .085; const q = dx * dx + dy * dy; if (q < 1.2) c = mix(c, [196, 92, 62], cl((1.2 - q) * 1.6) * .9); }
+    } else if (type === 'uranus') {
+      c = mix([176, 228, 234], [140, 206, 216], cl(.5 + .5 * Math.sin(y * 8) * .4 + (fbm(x * 2, y * 6, z * 2, 3) - .5) * .4));
+    } else if (type === 'neptune') {
+      c = mix([74, 122, 222], [38, 76, 170], cl(.5 + .5 * Math.sin(y * 9 + fbm(x * 2, y * 5, z * 2, 3)) * .6));
+      const dx = (x + .25) / .13, dy = (y - .25) / .07; if (dx * dx + dy * dy < 1) c = mix(c, [22, 40, 110], .7);
+      if (fbm(x * 3, y * 9, z * 3, 3) > .68) c = mix(c, [235, 245, 255], .6);
+    }
+    else if (type === 'astreA' || type === 'astreB') {
+      // astres génériques, volontairement non identifiables
+      const e = fbm(x * 2.2 + (type === 'astreA' ? 1 : 8), y * 2.2, z * 2.2, 4);
+      c = type === 'astreA' ? mix([196, 134, 214], [98, 46, 122], cl((e - .3) * 1.6))
+                            : mix([255, 196, 120], [176, 96, 36], cl((e - .3) * 1.6));
+    }
+    return [c, spec];
+  }
+
+  const CACHE = new Map();
+  function textureAstre(type, Rpx) {
+    const r = Math.max(8, Math.round(Rpx * dpr)), cle = type + r;
+    if (CACHE.has(cle)) return CACHE.get(cle);
+    const n = 2 * r + 2, oc = document.createElement('canvas'); oc.width = oc.height = n;
+    const g = oc.getContext('2d'), img = g.createImageData(n, n), d = img.data;
+    const Lx = -.55, Ly = -.45, Lz = .70, Ln = Math.hypot(Lx, Ly, Lz), lx = Lx / Ln, ly = Ly / Ln, lz = Lz / Ln;
+    const hx = lx, hy = ly, hz = lz + 1, hn = Math.hypot(hx, hy, hz);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i - r - .5) / r, y = (j - r - .5) / r, q = x * x + y * y;
+      if (q > 1.02) continue;
+      const z = Math.sqrt(Math.max(0, 1 - q));
+      const [c, spec] = couleurPixel(type, x, y, z);
+      const lam = Math.max(0, x * lx + y * ly + z * lz);
+      const s = .10 + .98 * lam, bord = .78 + .22 * z;
+      const sp = spec ? Math.pow(Math.max(0, (x * hx + y * hy + z * hz) / hn), 60) * 160 : 0;
+      const k = (j * n + i) * 4;
+      d[k] = cl(c[0] * s * bord + sp, 0, 255); d[k + 1] = cl(c[1] * s * bord + sp, 0, 255); d[k + 2] = cl(c[2] * s * bord + sp, 0, 255);
+      d[k + 3] = 255 * cl((1 - Math.sqrt(q)) * r + .5);
+    }
+    g.putImageData(img, 0, 0);
+    if (CACHE.size > 40) CACHE.clear();
+    CACHE.set(cle, oc);
+    return oc;
+  }
+  function anneaux(x, y, R, devant) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-.32);
+    ctx.beginPath(); if (devant) ctx.rect(-4 * R, 0, 8 * R, 4 * R); else ctx.rect(-4 * R, -4 * R, 8 * R, 4 * R); ctx.clip();
+    const bandes = [[1.24, 1.42, 'rgba(160,140,105,0.55)'], [1.45, 1.78, 'rgba(222,203,160,0.85)'], [1.82, 1.86, 'rgba(40,40,40,0.4)'], [1.88, 2.15, 'rgba(196,176,134,0.75)']];
+    for (const [a, b, c] of bandes) {
+      ctx.fillStyle = c; ctx.beginPath();
+      ctx.ellipse(0, 0, b * R, b * R * .3, 0, 0, Math.PI * 2); ctx.ellipse(0, 0, a * R, a * R * .3, 0, 0, Math.PI * 2, true); ctx.fill('evenodd');
+    }
+    ctx.restore();
+  }
+  function dessinerAstreReel(type, x, y, R, atm) {
+    if (atm) {
+      const gr = ctx.createRadialGradient(x, y, R * .96, x, y, R * 1.16);
+      gr.addColorStop(0, atm + '0.45)'); gr.addColorStop(1, atm + '0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, R * 1.16, 0, 7); ctx.fill();
+    }
+    if (type === 'saturne') anneaux(x, y, R, false);
+    const t = textureAstre(type, R), r = (t.width - 2) / 2 / dpr;
+    ctx.drawImage(t, x - r - .5 / dpr, y - r - .5 / dpr, t.width / dpr, t.height / dpr);
+    if (type === 'saturne') anneaux(x, y, R, true);
+  }
+
+  // ---------------------------------------------------------------- fond étoilé
+  let ETOILES = [];
+  function etoiles() { const r = graine(42); ETOILES = Array.from({length: 220}, () => [r(), r(), r() * 1.3 + .2, r() * .7 + .25]); }
+  etoiles();
+  function fondEspace() {
+    const g = ctx.createRadialGradient(W * .3, H * .5, 0, W * .5, H * .5, Math.hypot(W, H) * .7);
+    g.addColorStop(0, '#0d1830'); g.addColorStop(1, '#03050a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (const [x, y, r, a] of ETOILES) { ctx.fillStyle = `rgba(230,238,255,${a})`; ctx.beginPath(); ctx.arc(x * W, y * H, r, 0, 7); ctx.fill(); }
+  }
+
+  // ---------------------------------------------------------------- outils de dessin
+  function taille() {
+    const r = cv.parentElement.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); dessiner();
+  }
+  new ResizeObserver(taille).observe(cv.parentElement);
+  function fleche(x1, y1, x2, y2, coul, ep = 3, tete = 12) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    if (L < 1) return;
+    const ux = dx / L, uy = dy / L, t = Math.min(tete, L * .6);
+    ctx.strokeStyle = coul; ctx.fillStyle = coul; ctx.lineWidth = ep; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - ux * t * .7, y2 - uy * t * .7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - ux * t - uy * t * .42, y2 - uy * t + ux * t * .42);
+    ctx.lineTo(x2 - ux * t + uy * t * .42, y2 - uy * t - ux * t * .42); ctx.closePath(); ctx.fill();
+  }
+  function flecheVecteur(x1, y1, x2, y2, coul, ep, tete) { fleche(x1, y1, x2, y2, ESP.halo, ep + 4, tete + 3); fleche(x1, y1, x2, y2, coul, ep, tete); }
+  function etiquetteVec(txt, indice, x, y, coul, tPx = 20, halo = ESP.halo) {
+    ctx.font = `italic ${tPx}px ${MATH}`; ctx.textBaseline = 'alphabetic';
+    const w = ctx.measureText(txt).width;
+    if (halo) { ctx.lineWidth = 4; ctx.strokeStyle = halo; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); }
+    ctx.fillStyle = coul; ctx.fillText(txt, x, y);
+    const yf = y - tPx * .92;
+    ctx.strokeStyle = coul; ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.moveTo(x + 1, yf); ctx.lineTo(x + w, yf); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + w + 1, yf); ctx.lineTo(x + w - 4, yf - 3); ctx.lineTo(x + w - 4, yf + 3); ctx.closePath(); ctx.fill();
+    if (indice) { ctx.font = `italic ${tPx * .62}px ${MATH}`; ctx.fillText(indice, x + w + 2, y + tPx * .22); }
+  }
+  function texte(t, x, y, coul, tPx = 16, gras = false, align = 'left', italique = false, halo = null) {
+    ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.font = `${italique ? 'italic ' : ''}${gras ? '600 ' : ''}${tPx}px ${italique ? MATH : UI}`;
+    if (halo) { ctx.lineWidth = 4; ctx.strokeStyle = halo; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); }
+    ctx.fillStyle = coul; ctx.fillText(t, x, y); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+  function pointM(x, y, coul = ESP.texte, halo = ESP.halo) {
+    ctx.fillStyle = coul; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = halo; ctx.lineWidth = 2; ctx.stroke();
+    texte('M', x + 10, y - 14, coul, 19, false, 'left', true, halo);
+  }
+  const P = p => ({x: p.x * W, y: p.y * H});
+
+  // ---------------------------------------------------------------- 1. un astre
+  function geomAstre() { const R = Math.min(W, H) * .13; return {O: {x: W * .3, y: H * .55}, R}; }
+  function dessinerAstre() {
+    const pl = PLANETES[planete], {O, R} = geomAstre();
+    fondEspace();
+    const L0 = R * echelle;
+    if (opt.lignes) {
+      ctx.strokeStyle = ESP.ligne; ctx.lineWidth = 1.5;
+      for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8 + Math.PI / 16, ex = Math.cos(a), ey = Math.sin(a), far = Math.hypot(W, H);
+        ctx.beginPath(); ctx.moveTo(O.x + ex * R * 1.02, O.y + ey * R * 1.02); ctx.lineTo(O.x + ex * far, O.y + ey * far); ctx.stroke();
+        for (const f of [2.3, 4.2]) { const s = R * f; fleche(O.x + ex * (s + 16), O.y + ey * (s + 16), O.x + ex * s, O.y + ey * s, ESP.ligne, 1.8, 13); }
+      }
+    }
+    if (opt.carte) {
+      const pas = Math.max(46, Math.min(W, H) / 9);
+      for (let x = pas / 2; x < W; x += pas) for (let y = pas / 2; y < H; y += pas) {
+        const dx = x - O.x, dy = y - O.y, d = Math.hypot(dx, dy);
+        if (d < R * (pl.rendu === 'saturne' ? 2.2 : 1.15)) continue;
+        const L = Math.min(L0 * (R * R) / (d * d), pas * .85);
+        fleche(x, y, x - dx / d * L, y - dy / d * L, ESP.grille, 1.8, 8);
+      }
+    }
+    dessinerAstreReel(pl.rendu, O.x, O.y, R, pl.atm);
+    texte(pl.nom, O.x, O.y + R * (pl.rendu === 'saturne' ? 1.0 : 1) + 24, ESP.texte, 18, true, 'center', false, ESP.halo);
+    let M = P(E.astre.M), dx = M.x - O.x, dy = M.y - O.y, d = Math.hypot(dx, dy);
+    if (d < R + 10) { dx = dx / (d || 1) * R; dy = dy / (d || 1) * R; M = {x: O.x + dx, y: O.y + dy}; d = R; E.astre.M = {x: M.x / W, y: M.y / H}; }
+    const ux = dx / d, uy = dy / d;
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(230,238,250,0.7)'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(O.x, O.y); ctx.lineTo(M.x, M.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = ESP.texte; ctx.beginPath(); ctx.arc(O.x, O.y, 3, 0, 7); ctx.fill();
+    texte('O', O.x - 14, O.y + 14, ESP.texte, 17, false, 'left', true, ESP.halo);
+    flecheVecteur(O.x, O.y, O.x + ux * R * .55, O.y + uy * R * .55, ESP.cyan, 3, 11);
+    etiquetteVec('u', '', O.x + ux * R * .3 - uy * 18 - 5, O.y + uy * R * .3 + ux * 18 + 6, ESP.cyan, 19);
+    const L = L0 * (R * R) / (d * d);   // longueur strictement proportionnelle à la valeur du champ
+    flecheVecteur(M.x, M.y, M.x - ux * L, M.y - uy * L, ESP.magenta, 4.5, 17);
+    etiquetteVec('𝒢', '', M.x - ux * Math.min(L, 60) * .5 + uy * 22 - 6, M.y - uy * Math.min(L, 60) * .5 - ux * 22 + 6, ESP.magenta, 21);
+    pointM(M.x, M.y);
+    const dKm = d / R * pl.R, g = pl.g * (pl.R / dKm) * (pl.R / dKm);
+    $('a-d').textContent = fmt(dKm, 0) + ' km';
+    $('a-h').textContent = fmt(dKm - pl.R, 0) + ' km';
+    $('a-g').textContent = fmt(g, 2) + ' N·kg⁻¹';
+  }
+
+  // ---------------------------------------------------------------- 2. champ uniforme
+  function geomUni() { return {sol: H - 54, haut: 40, hMax: 10}; }
+  let SOL = null;
+  function texturerSol(c1, c2, w, h) {
+    const cle = c1 + c2 + Math.round(w) + 'x' + Math.round(h);
+    if (SOL && SOL.cle === cle) return SOL.c;
+    const oc = document.createElement('canvas'); oc.width = Math.max(1, Math.round(w * dpr)); oc.height = Math.max(1, Math.round(h * dpr));
+    const g = oc.getContext('2d'), img = g.createImageData(oc.width, oc.height), d = img.data, a = hex(c1), b = hex(c2);
+    for (let j = 0; j < oc.height; j++) for (let i = 0; i < oc.width; i++) {
+      const t = cl(j / oc.height * .8 + (fbm(i * .03, j * .06, 1.7, 4) - .5) * .9 + (hash(i, j, 3) - .5) * .25);
+      const c = mix(a, b, t), k = (j * oc.width + i) * 4;
+      d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); SOL = {cle, c: oc}; return oc;
+  }
+  function dessinerUniforme() {
+    const pl = PLANETES[planete], {sol, haut, hMax} = geomUni();
+    const encre = pl.clair ? '#eef3f9' : '#13243a', halo = pl.clair ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.55)';
+    const ligne = pl.clair ? 'rgba(220,232,248,0.6)' : 'rgba(18,40,72,0.5)', vect = pl.clair ? ESP.magenta : '#b0105f';
+    const yDeH = h => sol - (sol - haut) * h / hMax, hDeY = y => (sol - y) / (sol - haut) * hMax;
+    const gc = ctx.createLinearGradient(0, 0, 0, sol); gc.addColorStop(0, pl.ciel[0]); gc.addColorStop(1, pl.ciel[1]);
+    ctx.fillStyle = gc; ctx.fillRect(0, 0, W, sol);
+    if (pl.clair && pl.ciel[0] === '#000000') for (const [x, y, r, a] of ETOILES) if (y * H < sol - 10) { ctx.fillStyle = `rgba(230,238,255,${a})`; ctx.beginPath(); ctx.arc(x * W, y * H, r, 0, 7); ctx.fill(); }
+    ctx.drawImage(texturerSol(pl.sol[0], pl.sol[1], W, H - sol), 0, sol, W, H - sol);
+    texte(pl.surface, W - 16, sol + 24, pl.clair || ['venus', 'mars', 'terre'].includes(planete) ? '#f4f1ea' : '#2a1d0e', 16, true, 'right', false,
+          pl.clair || ['venus', 'mars', 'terre'].includes(planete) ? 'rgba(0,0,0,0.45)' : null);
+    ctx.strokeStyle = encre; ctx.lineWidth = 1;
+    for (let h = 0; h <= hMax; h += 2) { const y = yDeH(h); ctx.beginPath(); ctx.moveTo(44, y); ctx.lineTo(52, y); ctx.stroke(); texte(h + ' km', 40, y, encre, 13, false, 'right', false, halo); }
+    ctx.beginPath(); ctx.moveTo(48, yDeH(0)); ctx.lineTo(48, yDeH(hMax)); ctx.stroke();
+    const L = Math.min(70, (sol - haut) * .16);
+    if (opt.lignes) {
+      const n = Math.max(5, Math.round((W - 90) / 95));
+      for (let k = 0; k < n; k++) {
+        const x = 90 + (W - 120) * (k + .5) / n;
+        ctx.strokeStyle = ligne; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, haut - 20); ctx.lineTo(x, sol); ctx.stroke();
+        for (const f of [.3, .7]) { const y = haut + (sol - haut) * f; fleche(x, y - 16, x, y, ligne, 1.8, 13); }
+      }
+    }
+    if (opt.carte) {
+      const pas = Math.max(56, Math.min(W, H) / 7);
+      for (let x = 90 + pas / 2; x < W - 20; x += pas) for (let y = haut + 10; y < sol - L; y += pas) fleche(x, y, x, y + L * .8, ligne, 1.8, 8);
+    }
+    let M = P(E.uniforme.M);
+    M.x = Math.max(80, Math.min(W - 20, M.x)); M.y = Math.max(haut, Math.min(sol, M.y));
+    E.uniforme.M = {x: M.x / W, y: M.y / H};
+    fleche(M.x, M.y, M.x, M.y + L, halo, 8.5, 20); fleche(M.x, M.y, M.x, M.y + L, vect, 4.5, 17);
+    etiquetteVec('g', '', M.x + 14, M.y + L * .62, vect, 21, halo);
+    pointM(M.x, M.y, encre, halo);
+    const h = Math.max(0, hDeY(M.y)), g = pl.g * Math.pow(pl.R / (pl.R + h), 2), ecart = (1 - g / pl.g) * 100;
+    $('u-h').textContent = fmt(h, 1) + ' km';
+    $('u-g').textContent = fmt(g, pl.g >= 10 ? 2 : 3) + ' N·kg⁻¹';
+    $('u-v').textContent = (ecart < .005 ? '0' : '−' + fmt(ecart, 2)) + ' %';
+  }
+
+  // ---------------------------------------------------------------- 3. deux astres
+  function rayon(m) { return Math.min(W, H) * .035 * Math.cbrt(m) + 6; }
+  const K = () => Math.min(W, H) * Math.min(W, H) * 6;
+  function champ(x, y) {
+    const {A, B, mA, mB} = E.deux, a = P(A), b = P(B), k = K();
+    let gx = 0, gy = 0;
+    for (const [p, m] of [[a, mA], [b, mB]]) { const dx = p.x - x, dy = p.y - y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2) || 1; gx += k * m / d2 * dx / d; gy += k * m / d2 * dy / d; }
+    return {gx, gy};
+  }
+  function champDe(p, m, x, y) { const k = K(), dx = p.x - x, dy = p.y - y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2) || 1; return {gx: k * m / d2 * dx / d, gy: k * m / d2 * dy / d}; }
+  // carte d'intensité du champ (calculée en basse résolution, puis lissée)
+  function carteIntensite(a, b, mA, mB) {
+    const pas = 5, nx = Math.ceil(W / pas), ny = Math.ceil(H / pas);
+    const oc = carteIntensite.oc || (carteIntensite.oc = document.createElement('canvas'));
+    oc.width = nx; oc.height = ny;
+    const g = oc.getContext('2d'), img = g.createImageData(nx, ny), d = img.data, k = K();
+    const ref = k * Math.max(mA, mB) / Math.pow(Math.min(W, H) * .5, 2);
+    const stops = [[0, [8, 16, 40, 0]], [.45, [25, 60, 140, 38]], [.7, [55, 125, 210, 70]], [.88, [130, 195, 250, 100]], [1, [255, 240, 210, 135]]];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = i * pas + pas / 2, y = j * pas + pas / 2, {gx, gy} = champ(x, y);
+      let t = cl((Math.log10(Math.hypot(gx, gy) / ref) + 1.4) / 2.9);
+      let s0 = stops[0], s1 = stops[stops.length - 1];
+      for (let q = 0; q < stops.length - 1; q++) if (t >= stops[q][0] && t <= stops[q + 1][0]) { s0 = stops[q]; s1 = stops[q + 1]; break; }
+      const u = (t - s0[0]) / ((s1[0] - s0[0]) || 1), o = (j * nx + i) * 4;
+      for (let c = 0; c < 4; c++) d[o + c] = s0[1][c] + (s1[1][c] - s0[1][c]) * u;
+    }
+    g.putImageData(img, 0, 0);
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(oc, 0, 0, nx * pas, ny * pas); ctx.restore();
+  }
+  function lignesDeChamp(a, b, mA, mB, rA, rB) {
+    ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [c, m, r, autre, rAutre] of [[a, mA, rA, b, rB], [b, mB, rB, a, rA]]) {
+      const n = Math.round(6 + 2.4 * m);
+      for (let k = 0; k < n; k++) {
+        const ang = 2 * Math.PI * (k + .5) / n + (c === b ? .2 : 0);
+        let x = c.x + Math.cos(ang) * (r + 2), y = c.y + Math.sin(ang) * (r + 2);
+        const pts = [[x, y]];
+        for (let s = 0; s < 1200; s++) {
+          const {gx, gy} = champ(x, y), L = Math.hypot(gx, gy);
+          if (L < 1e-9) break;
+          x -= gx / L * 3; y -= gy / L * 3; pts.push([x, y]);
+          if (x < -30 || y < -30 || x > W + 30 || y > H + 30) break;
+          if (Math.hypot(x - autre.x, y - autre.y) < rAutre + 2) break;
+        }
+        ctx.strokeStyle = 'rgba(170,205,245,0.55)';
+        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke();
+        // flèches régulièrement espacées, orientées vers l'astre (sens du champ)
+        let acc = 0;
+        for (let i = 1; i < pts.length - 4; i++) {
+          acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          if (acc > 150) { acc = 0; fleche(pts[i + 4][0], pts[i + 4][1], pts[i][0], pts[i][1], 'rgba(190,220,250,0.85)', 1.6, 11); }
+        }
+      }
+    }
+  }
+  function anneau(x, y, r, coul) {
+    ctx.save(); ctx.shadowColor = coul; ctx.shadowBlur = 14; ctx.strokeStyle = coul; ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  function dessinerDeux() {
+    const {A, B, mA, mB} = E.deux, a = P(A), b = P(B), rA = rayon(mA), rB = rayon(mB);
+    fondEspace();
+    if (opt.intensite) carteIntensite(a, b, mA, mB);
+    if (opt.lignes) lignesDeChamp(a, b, mA, mB, rA, rB);
+    if (opt.carte) {
+      const pas = Math.max(44, Math.min(W, H) / 10);
+      for (let x = pas / 2; x < W; x += pas) for (let y = pas / 2; y < H; y += pas) {
+        if (Math.hypot(x - a.x, y - a.y) < rA + 8 || Math.hypot(x - b.x, y - b.y) < rB + 8) continue;
+        const {gx, gy} = champ(x, y), L = Math.hypot(gx, gy), l = Math.min(L, pas * .8);
+        fleche(x, y, x + gx / L * l, y + gy / L * l, ESP.grille, 1.8, 8);
+      }
+    }
+    // point où le champ total est nul
+    const D = Math.hypot(b.x - a.x, b.y - a.y), f = Math.sqrt(mA) / (Math.sqrt(mA) + Math.sqrt(mB));
+    const z = {x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f};
+    if (D * f > rA + 4 && D * (1 - f) > rB + 4) {
+      ctx.save(); ctx.shadowColor = ESP.jaune; ctx.shadowBlur = 16;
+      ctx.strokeStyle = ESP.jaune; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(z.x - 7, z.y - 7); ctx.lineTo(z.x + 7, z.y + 7); ctx.moveTo(z.x + 7, z.y - 7); ctx.lineTo(z.x - 7, z.y + 7); ctx.stroke();
+      ctx.restore();
+      ctx.font = `italic 17px ${MATH}`;
+      etiquetteVec('𝒢', '', z.x + 12, z.y - 12, ESP.jaune, 17);
+      texte('= 0', z.x + 28, z.y - 18, ESP.jaune, 15, true, 'left', false, ESP.halo);
+    }
+    // astres, avec ombre portée et halo de sélection
+    for (const [p, r, type, atm] of [[a, rA, 'astreA', 'rgba(200,150,235,'], [b, rB, 'astreB', 'rgba(255,190,120,']]) {
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = r * .6; ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * .98, 0, 7); ctx.fill(); ctx.restore();
+      dessinerAstreReel(type, p.x, p.y, r, atm);
+    }
+    for (const [nom, p, r] of [['A', a, rA], ['B', b, rB]]) if (survol === nom || saisi === nom) anneau(p.x, p.y, r + 8, 'rgba(255,255,255,0.8)');
+    for (const [p, r, nom, m] of [[a, rA, 'A', mA], [b, rB, 'B', mB]]) {
+      texte(nom, p.x, p.y - r - 22, ESP.texte, 22, true, 'center', false, ESP.halo);
+      texte('masse ' + m, p.x, p.y + r + 20, ESP.douce, 14, false, 'center', false, ESP.halo);
+    }
+    let M = P(E.deux.M);
+    const dansA = Math.hypot(M.x - a.x, M.y - a.y) < rA + 4, dansB = Math.hypot(M.x - b.x, M.y - b.y) < rB + 4;
+    ctx.setLineDash([5, 6]); ctx.strokeStyle = 'rgba(230,238,250,0.45)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(M.x, M.y); ctx.moveTo(b.x, b.y); ctx.lineTo(M.x, M.y); ctx.stroke(); ctx.setLineDash([]);
+    for (const [p, nom] of [[a, 'A'], [b, 'B']]) { ctx.fillStyle = ESP.texte; ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, 7); ctx.fill(); }
+    if (!dansA && !dansB) {
+      const ga = champDe(a, mA, M.x, M.y), gb = champDe(b, mB, M.x, M.y), sx = ga.gx + gb.gx, sy = ga.gy + gb.gy;
+      const maxL = Math.max(Math.hypot(ga.gx, ga.gy), Math.hypot(gb.gx, gb.gy), Math.hypot(sx, sy));
+      const ech = Math.min(1, Math.min(W, H) * .32 / maxL);
+      const A2 = {x: M.x + ga.gx * ech, y: M.y + ga.gy * ech}, B2 = {x: M.x + gb.gx * ech, y: M.y + gb.gy * ech}, S = {x: M.x + sx * ech, y: M.y + sy * ech};
+      if (opt.para) {
+        ctx.fillStyle = 'rgba(255,90,168,0.10)';
+        ctx.beginPath(); ctx.moveTo(M.x, M.y); ctx.lineTo(A2.x, A2.y); ctx.lineTo(S.x, S.y); ctx.lineTo(B2.x, B2.y); ctx.closePath(); ctx.fill();
+        ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(230,238,250,0.8)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(A2.x, A2.y); ctx.lineTo(S.x, S.y); ctx.lineTo(B2.x, B2.y); ctx.stroke(); ctx.setLineDash([]);
+      }
+      flecheVecteur(M.x, M.y, A2.x, A2.y, ESP.bleu, 3.5, 13);
+      flecheVecteur(M.x, M.y, B2.x, B2.y, ESP.bleu, 3.5, 13);
+      flecheVecteur(M.x, M.y, S.x, S.y, ESP.magenta, 4.8, 17);
+      const bout = (p, nom, coul, t) => {
+        const dx = p.x - M.x, dy = p.y - M.y, L = Math.hypot(dx, dy) || 1;
+        etiquetteVec('𝒢', nom, p.x + dx / L * 18 - (dx < 0 ? 30 : 0), p.y + dy / L * 18 + (dy > 0 ? 18 : 0), coul, t);
+      };
+      bout(A2, 'A', ESP.bleu, 22); bout(B2, 'B', ESP.bleu, 22); bout(S, '', ESP.magenta, 24);
+      const r = Math.hypot(ga.gx, ga.gy) / Math.hypot(gb.gx, gb.gy);
+      $('d-r').textContent = fmt(r, r < 10 ? 2 : 1);
+    } else $('d-r').textContent = '—';
+    if (survol === 'M' || saisi === 'M') anneau(M.x, M.y, 14, 'rgba(255,255,255,0.7)');
+    pointM(M.x, M.y);
+  }
+
+  function dessiner() {
+    if (!W) return;
+    ctx.clearRect(0, 0, W, H);
+    if (mode === 'astre') dessinerAstre(); else if (mode === 'uniforme') dessinerUniforme(); else dessinerDeux();
+  }
+
+  // ---------------------------------------------------------------- panneaux
+  const LEG = {
+    astre: [[ESP.magenta, 'Vecteur champ 𝒢 en M'], [ESP.cyan, 'Vecteur unitaire u, de O vers M'], ['#7fa7cf', 'Lignes de champ'], ['#9aa9b8', 'Carte des vecteurs champ']],
+    uniforme: [['#b0105f', 'Vecteur champ de pesanteur g en M'], ['#5a7ea6', 'Lignes de champ'], ['#9aa9b8', 'Carte des vecteurs champ']],
+    deux: [['#5d9fdb', '𝒢A et 𝒢B : champs créés par A et par B'], [ESP.magenta, 'Champ total 𝒢 = 𝒢A + 𝒢B'], ['#7fa7cf', 'Lignes de champ'], ['#e0a800', '✕ : champ total nul'], ['linear-gradient(90deg,#1e4690,#46a0e6,#fff5d7)', 'Intensité du champ : faible → forte']],
+  };
+  const ASTUCE = {astre: 'Déplacez le point M autour de l\u2019astre.', uniforme: 'Déplacez le point M : le vecteur champ ne change pas.', deux: 'Déplacez le point M, ou les astres A et B.'};
+  function majPlanete() {
+    const pl = PLANETES[planete];
+    document.querySelectorAll('#planetes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === planete));
+    $('p-r').textContent = fmt(pl.R, 0) + ' km';
+    $('p-g').textContent = fmt(pl.g, 2) + ' N·kg⁻¹';
+    const e10 = (1 - Math.pow(pl.R / (pl.R + 10), 2)) * 100;
+    $('u-note').textContent = `Sur 10 km d'altitude, la valeur du champ ne varie que de ${fmt(e10, 2)} % : les vecteurs champ sont pratiquement tous égaux, le champ est uniforme.`;
+    dessiner();
+  }
+  $('planetes').innerHTML = ORDRE.map(k => `<button type="button" data-p="${k}" aria-pressed="false">${PLANETES[k].nom}</button>`).join('');
+  $('planetes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { planete = b.dataset.p; majPlanete(); } });
+  function choisir(m, maj = true) {
+    mode = m;
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+    document.querySelectorAll('[data-panneau]').forEach(el => el.hidden = !el.dataset.panneau.split(' ').includes(m));
+    $('legende').innerHTML = '<h2 style="margin:0 0 4px;font-size:1rem;color:var(--bleu)">Légende</h2>' +
+      LEG[m].map(([c, t]) => `<div><span class="pastille" style="background:${c}"></span>${t}</div>`).join('');
+    $('astuce').textContent = ASTUCE[m]; cv.parentElement.dataset.mode = m;
+    if (maj) history.replaceState(null, '', '#' + m);
+    dessiner();
+  }
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => choisir(b.dataset.mode)));
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (LEG[h]) choisir(h, false); });
+
+  // ---------------------------------------------------------------- interactions
+  function cible(x, y) {
+    const pts = mode === 'deux' ? [['M', E.deux.M, 20], ['A', E.deux.A, rayon(E.deux.mA) + 6], ['B', E.deux.B, rayon(E.deux.mB) + 6]] : [['M', E[mode].M, 24]];
+    for (const [nom, p, r] of pts) if (Math.hypot(p.x * W - x, p.y * H - y) <= r) return nom;
+    return null;
+  }
+  function position(e) { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
+  cv.addEventListener('pointerdown', e => { const p = position(e); saisi = cible(p.x, p.y) || 'M'; cv.setPointerCapture(e.pointerId); cv.classList.add('saisi'); deplacer(p); });
+  cv.addEventListener('pointermove', e => {
+    if (saisi) { deplacer(position(e)); return; }
+    const p = position(e), c = cible(p.x, p.y);
+    cv.style.cursor = c ? 'grab' : 'crosshair';
+    if (c !== survol) { survol = c; dessiner(); }
+  });
+  cv.addEventListener('pointerleave', () => { if (survol) { survol = null; dessiner(); } });
+  const lacher = () => { saisi = null; cv.classList.remove('saisi'); dessiner(); };
+  cv.addEventListener('pointerup', lacher); cv.addEventListener('pointercancel', lacher);
+  let attente = false;
+  function deplacer(p) {
+    const q = {x: Math.max(.02, Math.min(.98, p.x / W)), y: Math.max(.03, Math.min(.97, p.y / H))};
+    if (mode === 'deux') E.deux[saisi] = q; else E[mode].M = q;
+    if (!attente) { attente = true; requestAnimationFrame(() => { attente = false; dessiner(); }); }
+  }
+  cv.addEventListener('keydown', e => {
+    const pas = e.shiftKey ? .05 : .01, M = mode === 'deux' ? E.deux.M : E[mode].M;
+    const d = {ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas]}[e.key];
+    if (!d) return; e.preventDefault();
+    M.x = Math.max(.02, Math.min(.98, M.x + d[0])); M.y = Math.max(.03, Math.min(.97, M.y + d[1])); dessiner();
+  });
+  for (const [id, cle] of [['o-lignes', 'lignes'], ['o-carte', 'carte'], ['o-para', 'para'], ['o-int', 'intensite']])
+    $(id).addEventListener('change', e => { opt[cle] = e.target.checked; dessiner(); });
+  $('echelle').addEventListener('input', e => { echelle = +e.target.value; $('echelle-v').textContent = '×' + fmt(echelle, echelle % 1 ? 1 : 0); dessiner(); });
+  for (const id of ['mA', 'mB']) $(id).addEventListener('input', e => { E.deux[id] = +e.target.value; $(id + '-v').textContent = e.target.value; dessiner(); });
+  $('reinit').addEventListener('click', () => {
+    echelle = 2.5; $('echelle').value = 2.5; $('echelle-v').textContent = '×2,5';
+    E = etatInitial(); $('mA').value = 6; $('mB').value = 2; $('mA-v').textContent = 6; $('mB-v').textContent = 2;
+    planete = 'terre'; majPlanete();
+  });
+
+  const h0 = location.hash.slice(1);
+  choisir(LEG[h0] ? h0 : 'astre', false);
+  majPlanete();
+  taille();
+})();
+</script>
+</body>
+</html>

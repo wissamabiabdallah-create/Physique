@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L'électrisation — simulation</title>
+<style>
+:root{
+  --fond:#f6f8fb; --surface:#ffffff; --encre:#1c2a3b; --encre-douce:#55657a; --trait:#d6dde7;
+  --prune:#521753; --bleu:#0a5498; --cyan:#02a0da; --magenta:#b0156a; --jaune:#e0a800;
+  --astre:#e6f3fb; --astre-bord:#0a5498; --ligne:#7fa7cf; --sol:#8a6a3a; --grille:#9aa9b8;
+  --ui:"Gill Sans","Gill Sans MT","Seravek","Trebuchet MS",sans-serif;
+  --math:"Cambria","Cambria Math","STIX Two Text","Times New Roman",serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --fond:#10161f; --surface:#18212d; --encre:#e4ebf3; --encre-douce:#9fb0c3; --trait:#2c3a4b;
+    --prune:#d9a3dc; --bleu:#7db8ec; --cyan:#4cc6f2; --magenta:#f06aad; --jaune:#f2c84b;
+    --astre:#1d3550; --astre-bord:#7db8ec; --ligne:#4f7aa6; --sol:#c9a26b; --grille:#5d6e80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --fond:#10161f; --surface:#18212d; --encre:#e4ebf3; --encre-douce:#9fb0c3; --trait:#2c3a4b;
+  --prune:#d9a3dc; --bleu:#7db8ec; --cyan:#4cc6f2; --magenta:#f06aad; --jaune:#f2c84b;
+  --astre:#1d3550; --astre-bord:#7db8ec; --ligne:#4f7aa6; --sol:#c9a26b; --grille:#5d6e80;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--fond);color:var(--encre);font-family:var(--ui);font-size:17px;line-height:1.4}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 22px;border-bottom:1px solid var(--trait);background:var(--surface)}
+h1{margin:0;font-size:1.45rem;font-weight:600;color:var(--prune);letter-spacing:.01em}
+nav{display:flex;gap:4px;background:var(--fond);padding:4px;border-radius:12px;border:1px solid var(--trait)}
+nav button{font:inherit;font-size:.95rem;border:0;background:transparent;color:var(--encre-douce);padding:7px 14px;border-radius:9px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--surface);color:var(--bleu);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+nav button:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;padding:18px 22px;max-width:1400px;margin:0 auto}
+.scene{position:relative;background:var(--surface);border:1px solid var(--trait);border-radius:16px;overflow:hidden;aspect-ratio:16/10;align-self:start}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.saisi{cursor:grabbing}
+.astuce{position:absolute;left:14px;bottom:10px;margin:0;font-size:.85rem;color:var(--encre-douce);pointer-events:none}
+aside{display:flex;flex-direction:column;gap:14px}
+.bloc{background:var(--surface);border:1px solid var(--trait);border-radius:14px;padding:14px 16px}
+.bloc h2{margin:0 0 8px;font-size:1rem;font-weight:600;color:var(--bleu)}
+.mesure{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--trait)}
+.mesure:last-child{border-bottom:0}
+.mesure span:first-child{font-family:var(--math);font-style:italic;font-size:1.1rem}
+.mesure output{font-variant-numeric:tabular-nums;font-size:1.15rem;font-weight:600}
+.mesure output.fort{color:var(--magenta)}
+.formule{font-family:var(--math);font-size:1.15rem;text-align:center;margin:6px 0 2px}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px}
+.frac span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.vec{position:relative;display:inline-block}
+.vec::before{content:"";position:absolute;left:5%;right:0;top:-.12em;height:.5em;
+  background:linear-gradient(currentColor,currentColor) left 45%/88% 1px no-repeat;}
+.vec::after{content:"";position:absolute;right:-.06em;top:-.18em;border:0.18em solid transparent;border-left:0.28em solid currentColor;transform:translateY(-.02em)}
+label.bascule{display:flex;align-items:center;gap:10px;padding:4px 0;cursor:pointer}
+label.bascule input{width:20px;height:20px;accent-color:var(--bleu)}
+.curseur{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:4px 0}
+.curseur span{font-family:var(--math);font-style:italic}
+.curseur input{width:100%;accent-color:var(--bleu)}
+.curseur output{min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}
+.legende{display:grid;gap:6px;font-size:.92rem}
+.legende div{display:flex;align-items:center;gap:8px}
+.pastille{width:26px;height:4px;border-radius:2px;flex:none}
+.note{font-size:.88rem;color:var(--encre-douce);margin:6px 0 0}
+button.action{font:inherit;font-size:.95rem;border:1px solid var(--trait);background:var(--fond);color:var(--encre);border-radius:10px;padding:8px 12px;cursor:pointer}
+[hidden]{display:none!important}
+@media (max-width:860px){
+  main{grid-template-columns:1fr;padding:12px}
+  .scene{aspect-ratio:4/3}
+  header{padding:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.scene{background:#05080f}
+select{font:inherit;font-size:1rem;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--trait);background:var(--fond);color:var(--encre)}
+.planetes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.planetes button{font:inherit;font-size:.9rem;padding:7px 4px;border-radius:9px;border:1px solid var(--trait);background:var(--fond);color:var(--encre);cursor:pointer}
+.planetes button[aria-pressed="true"]{border-color:var(--bleu);color:var(--bleu);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--bleu)}
+.astuce{color:#c9d6e6;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.choix{display:grid;grid-template-columns:1fr;gap:6px;margin:4px 0}
+.choix button{font:inherit;font-size:.92rem;padding:7px 4px;border-radius:9px;border:1px solid var(--trait);background:var(--fond);color:var(--encre);cursor:pointer}
+.choix button[aria-pressed="true"]{border-color:var(--bleu);color:var(--bleu);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--bleu)}
+.mesure output.force{color:#d9741a}
+.signe{font-weight:700;padding:2px 8px;border-radius:8px;font-size:.95rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>L'électrisation</h1>
+  <nav role="tablist" aria-label="Mode d'électrisation">
+    <button role="tab" aria-selected="true" data-mode="frott">Par frottement</button>
+    <button role="tab" aria-selected="false" data-mode="contact">Par contact</button>
+    <button role="tab" aria-selected="false" data-mode="influence">Par influence</button>
+    <button role="tab" aria-selected="false" data-mode="electro">L'électroscope</button>
+  </nav>
+</header>
+<main>
+  <section class="scene" aria-label="Zone de simulation">
+    <canvas id="c" tabindex="0" aria-label="Déplacez la règle avec la souris ou le doigt"></canvas>
+    <p class="astuce" id="astuce"></p>
+  </section>
+  <aside>
+    <div class="bloc" data-panneau="frott">
+      <h2>Matériaux</h2>
+      <div class="choix" id="f-mat" role="group" aria-label="Matériaux frottés">
+        <button type="button" data-v="plastique" aria-pressed="true">Règle en plastique et laine</button>
+        <button type="button" data-v="verre" aria-pressed="false">Baguette de verre et soie</button>
+      </div>
+      <p class="note">Frottez la règle sur le tissu en la faisant glisser dessus, plusieurs fois.</p>
+    </div>
+    <div class="bloc" data-panneau="contact influence electro" hidden>
+      <h2>Objet électrisé</h2>
+      <div class="choix" id="r-signe" role="group" aria-label="Objet électrisé utilisé">
+        <button type="button" data-v="-1" aria-pressed="true">Règle en plastique frottée (−)</button>
+        <button type="button" data-v="1" aria-pressed="false">Baguette de verre frottée (+)</button>
+      </div>
+      <button class="action" id="recharger" style="width:100%;margin-top:6px">Électriser de nouveau la règle</button>
+      <button class="action" id="decharger" style="width:100%;margin-top:6px">Décharger l'objet (le toucher avec le doigt)</button>
+    </div>
+    <div class="bloc">
+      <h2>Charges</h2>
+      <div class="mesure"><span id="l1">q</span><output id="v1">—</output></div>
+      <div class="mesure"><span id="l2">q</span><output id="v2">—</output></div>
+      <div class="mesure"><span style="font-style:normal;font-family:var(--ui);font-size:1rem">charge totale</span><output id="v3">—</output></div>
+      <p class="note" id="etat"></p>
+    </div>
+    <div class="bloc">
+      <h2>Afficher</h2>
+      <label class="bascule"><input type="checkbox" id="o-charges" checked> Afficher les charges</label>
+      <label class="bascule"><input type="checkbox" id="o-toutes" checked> Toutes les charges (sinon : charges en excès)</label>
+    </div>
+    <div class="bloc legende">
+      <h2 style="margin:0 0 4px;font-size:1rem;color:var(--bleu)">Légende</h2>
+      <div><span class="pastille" style="background:#ef4a5f;height:12px;width:12px;border-radius:50%"></span>charge positive (proton, fixe)</div>
+      <div><span class="pastille" style="background:#3d8fe6;height:12px;width:12px;border-radius:50%"></span>électron (charge négative, mobile)</div>
+      <p class="note" id="note-leg"></p>
+    </div>
+    <button class="action" id="reinit">Réinitialiser</button>
+  </aside>
+</main>
+<script>
+(() => {
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const UI = getComputedStyle(document.body).fontFamily;
+  const C = {plus: '#ef4a5f', moins: '#3d8fe6', texte: '#e8eef6', douce: '#a9b8c9', halo: 'rgba(6,10,20,0.85)', jaune: '#ffd24d', force: '#ffab40'};
+  let mode = 'frott', W = 0, H = 0, dpr = 1, saisi = null, survol = false, depart = null, toutes = true, voirCharges = true;
+  const QMAX = 10;
+  const init = () => ({
+    frott: {mat: 'plastique', rod: {x: .3, y: .3}, n: 0, acc: 0, contact: []},
+    contact: {s: -1, rq: -QMAX, rod: {x: .75, y: .42}, q: 0},
+    influence: {s: -1, rq: -QMAX, rod: {x: .78, y: .55}, q: 0, phi: 0},
+    electro: {s: -1, rq: -QMAX, rod: {x: .78, y: .22}, q: 0, theta: 0},
+  });
+  let E = init();
+  const vols = [];           // électrons en cours de transfert (animation)
+
+  function taille() {
+    const r = cv.parentElement.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  new ResizeObserver(taille).observe(cv.parentElement);
+  const P = p => ({x: p.x * W, y: p.y * H});
+
+  // ------------------------------------------------------------ outils de dessin
+  const TABLE = () => H * .885;
+  let FOND = null;
+  function fond() {
+    const cle = W + 'x' + H + '@' + dpr;
+    if (!FOND || FOND.cle !== cle) {
+      const oc = document.createElement('canvas'); oc.width = Math.round(W * dpr); oc.height = Math.round(H * dpr);
+      const g = oc.getContext('2d'); g.scale(dpr, dpr);
+      // mur
+      const m = g.createLinearGradient(0, 0, 0, H * .86); m.addColorStop(0, '#2f3f55'); m.addColorStop(1, '#223042');
+      g.fillStyle = m; g.fillRect(0, 0, W, H * .86);
+      const sp = g.createRadialGradient(W * .45, H * .35, 10, W * .45, H * .35, W * .7);
+      sp.addColorStop(0, 'rgba(255,240,215,.13)'); sp.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = sp; g.fillRect(0, 0, W, H * .86);
+      g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1;
+      for (let y = 40; y < H * .86; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      // plateau de la table (vu légèrement de dessus) puis chant avant
+      const t0 = H * .86, t1 = H * .91;
+      const tp = g.createLinearGradient(0, t0, 0, t1); tp.addColorStop(0, '#8a5d3a'); tp.addColorStop(1, '#a8754b');
+      g.fillStyle = tp; g.fillRect(0, t0, W, t1 - t0);
+      const tf = g.createLinearGradient(0, t1, 0, H); tf.addColorStop(0, '#6b4429'); tf.addColorStop(1, '#4a2e1b');
+      g.fillStyle = tf; g.fillRect(0, t1, W, H - t1);
+      // veinage du bois
+      let n = 1;
+      const alea = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+      for (let i = 0; i < 70; i++) {
+        const y0 = t0 + alea() * (H - t0), a = 1 + alea() * 2.5, ph = alea() * 6;
+        g.strokeStyle = `rgba(${alea() < .5 ? '40,22,10' : '190,140,95'},${.08 + alea() * .12})`; g.lineWidth = .6 + alea() * 1.2;
+        g.beginPath(); for (let x = 0; x <= W; x += 12) { const y = y0 + Math.sin(x / (60 + a * 30) + ph) * a; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(0, t1 - 1.5, W, 1.5);
+      FOND = {cle, c: oc};
+    }
+    ctx.drawImage(FOND.c, 0, 0, W, H);
+  }
+  function ombreSol(x, larg, force = .35) {
+    const y = TABLE(), gr = ctx.createRadialGradient(x, y, 2, x, y, larg);
+    gr.addColorStop(0, `rgba(0,0,0,${force})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, .22); ctx.translate(-x, -y);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, larg, 0, 7); ctx.fill(); ctx.restore();
+  }
+  function texte(t, x, y, c, tPx = 16, gras = false, align = 'left') {
+    ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.font = `${gras ? '600 ' : ''}${tPx}px ${UI}`;
+    ctx.lineWidth = 4; ctx.strokeStyle = C.halo; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y);
+    ctx.fillStyle = c; ctx.fillText(t, x, y); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+  function particule(x, y, plus, r = 6.5) {
+    if (!voirCharges) return;
+    ctx.fillStyle = plus ? C.plus : C.moins; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6; ctx.beginPath();
+    ctx.moveTo(x - r * .55, y); ctx.lineTo(x + r * .55, y); if (plus) { ctx.moveTo(x, y - r * .55); ctx.lineTo(x, y + r * .55); } ctx.stroke();
+  }
+  function fleche(x1, y1, x2, y2, c, ep = 3, tete = 12) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy); if (L < 2) return;
+    const ux = dx / L, uy = dy / L, t = Math.min(tete, L * .6);
+    ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = ep; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - ux * t * .7, y2 - uy * t * .7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - ux * t - uy * t * .42, y2 - uy * t + ux * t * .42); ctx.lineTo(x2 - ux * t + uy * t * .42, y2 - uy * t - ux * t * .42); ctx.closePath(); ctx.fill();
+  }
+  function arrondi(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  // règle ou baguette : rectangle horizontal, extrémité « active » à gauche
+  function geomRegle(p) { const L = Math.min(W * .34, 300), h = 28; return {x0: p.x - L / 2, x1: p.x + L / 2, y: p.y, h, L, tip: {x: p.x - L / 2, y: p.y}}; }
+  function regle(p, verre, actif) {
+    const g = geomRegle(p), y0 = g.y - g.h / 2;
+    ombreSol(p.x, g.L * .55, .25 * Math.max(.2, 1 - (TABLE() - g.y) / H));
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+    if (verre) {
+      // baguette de verre : cylindre transparent, extrémités arrondies
+      const gr = ctx.createLinearGradient(0, y0, 0, y0 + g.h);
+      gr.addColorStop(0, 'rgba(120,170,195,.75)'); gr.addColorStop(.25, 'rgba(235,248,255,.45)'); gr.addColorStop(.5, 'rgba(190,225,240,.25)');
+      gr.addColorStop(.8, 'rgba(150,195,215,.45)'); gr.addColorStop(1, 'rgba(90,140,165,.8)');
+      ctx.fillStyle = gr; arrondi(g.x0, y0, g.L, g.h, g.h / 2); ctx.fill(); ctx.restore();
+      ctx.strokeStyle = 'rgba(225,245,255,.8)'; ctx.lineWidth = 1; arrondi(g.x0, y0, g.L, g.h, g.h / 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(g.x0 + 14, y0 + 6); ctx.lineTo(g.x1 - 14, y0 + 6); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x0 + 20, y0 + g.h - 7); ctx.lineTo(g.x1 - 30, y0 + g.h - 7); ctx.stroke();
+    } else {
+      // règle en plastique translucide, graduée
+      const gr = ctx.createLinearGradient(0, y0, 0, y0 + g.h);
+      gr.addColorStop(0, 'rgba(255,236,160,.95)'); gr.addColorStop(.55, 'rgba(240,205,95,.92)'); gr.addColorStop(1, 'rgba(196,155,50,.95)');
+      ctx.fillStyle = gr; arrondi(g.x0, y0, g.L, g.h, 4); ctx.fill(); ctx.restore();
+      ctx.fillStyle = 'rgba(120,85,20,.35)'; ctx.fillRect(g.x0 + 2, y0 + g.h - 4, g.L - 4, 3);          // épaisseur
+      ctx.strokeStyle = 'rgba(70,50,15,.75)'; ctx.lineWidth = 1;
+      const mm = g.L / 160;
+      for (let i = 2; i < 158; i++) { const x = g.x0 + i * mm, l = i % 10 === 0 ? 10 : i % 5 === 0 ? 7 : 4; ctx.beginPath(); ctx.moveTo(x, y0 + 1); ctx.lineTo(x, y0 + 1 + l); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(70,50,15,.85)'; ctx.font = `9px ${UI}`; ctx.textAlign = 'center';
+      for (let c = 1; c < 16; c++) ctx.fillText(String(c), g.x0 + c * 10 * mm, y0 + 20);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(g.x0 + 3, y0 + 1, g.L - 6, 2.5);               // reflet
+      ctx.strokeStyle = 'rgba(140,105,30,.9)'; ctx.lineWidth = 1; arrondi(g.x0, y0, g.L, g.h, 4); ctx.stroke();
+    }
+    if (actif) { ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; arrondi(g.x0 - 6, y0 - 6, g.L + 12, g.h + 12, 14); ctx.stroke(); ctx.restore(); }
+    return g;
+  }
+  // charges en excès d'une règle électrisée (isolant : elles restent là où elles sont)
+  function chargesRegle(g, q) {
+    const n = Math.abs(q); for (let i = 0; i < n; i++) particule(g.x0 + 18 + i * 13, g.y + (i % 2 ? 5 : -5), q > 0, 5.5);
+  }
+  function sphereMetal(x, y, R, alu = false) {
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+    const gr = ctx.createRadialGradient(x - R * .35, y - R * .4, R * .05, x, y, R * 1.02);
+    if (alu) { gr.addColorStop(0, '#ffffff'); gr.addColorStop(.35, '#d9dee4'); gr.addColorStop(.8, '#8d97a3'); gr.addColorStop(1, '#5b6470'); }
+    else { gr.addColorStop(0, '#ffffff'); gr.addColorStop(.25, '#e3e8ee'); gr.addColorStop(.7, '#8f9aa7'); gr.addColorStop(1, '#4a5461'); }
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.clip();
+    // reflet d'une fenêtre et du plateau de table
+    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.ellipse(x - R * .1, y - R * .55, R * .75, R * .18, -.15, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(150,100,60,.28)'; ctx.beginPath(); ctx.ellipse(x, y + R * .85, R * 1.1, R * .35, 0, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(x - R * .38, y - R * .42, R * .12, R * .08, -.6, 0, 7); ctx.fill();
+  }
+
+
+  // ------------------------------------------------------------ conducteur : électrons mobiles
+  // positions des charges + (fixes) d'une sphère
+  function sitesSphere(cx, cy, R, n) {
+    const s = []; const k1 = Math.round(n / 3), k2 = n - k1;
+    for (let i = 0; i < k1; i++) { const a = i * 2 * Math.PI / k1 + .3; s.push({x: cx + Math.cos(a) * R * .32, y: cy + Math.sin(a) * R * .32}); }
+    for (let i = 0; i < k2; i++) { const a = i * 2 * Math.PI / k2; s.push({x: cx + Math.cos(a) * R * .7, y: cy + Math.sin(a) * R * .7}); }
+    return s;
+  }
+  // électrons : décalés dans la direction (dx, dy) d'une longueur « dec » (influence), en restant dans la sphère
+  function chargesSphere(cx, cy, R, q, dir, dec) {
+    const N = 12, sites = sitesSphere(cx, cy, R, N), Ne = N - q;
+    const proj = p => (p.x - cx) * dir.x + (p.y - cy) * dir.y;
+    const tries = sites.slice().sort((a, b) => proj(b) - proj(a));   // côté vers lequel les électrons sont poussés en premier
+    const el = [];
+    for (let i = 0; i < Math.min(Ne, N); i++) el.push({x: tries[i].x + 3, y: tries[i].y + 3});
+    for (let i = N; i < Ne; i++) { const a = Math.atan2(dir.y, dir.x) + (i - N - (Ne - N - 1) / 2) * .45; el.push({x: cx + Math.cos(a) * R * .55, y: cy + Math.sin(a) * R * .55}); }
+    const lim = R - 7;
+    const pos = el.map((p, i) => {
+      let x = p.x + dir.x * dec, y = p.y + dir.y * dec; const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+      if (d > lim) { const a = Math.atan2(dy, dx) + ((i % 5) - 2) * .2; x = cx + Math.cos(a) * lim; y = cy + Math.sin(a) * lim; }
+      return {x, y};
+    });
+    if (toutes) { for (const s of sites) particule(s.x, s.y, true); for (const p of pos) particule(p.x, p.y, false); }
+    else excesLocal(sites, pos, R * .55);
+  }
+  // affichage « charges en excès » : chaque + apparié à l'électron le plus proche disparaît
+  function excesLocal(plus, moins, seuil) {
+    const libres = moins.slice(), restP = [];
+    for (const p of plus) {
+      let best = -1, bd = seuil;
+      libres.forEach((m, i) => { const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) libres.splice(best, 1); else restP.push(p);
+    }
+    for (const p of restP) particule(p.x, p.y, true); for (const m of libres) particule(m.x, m.y, false);
+  }
+  // transfert d'électrons au contact : la charge totale se partage entre l'objet et le conducteur
+  let tic = 0;
+  function transfert(S, depuis, vers) {
+    if (performance.now() - tic < 110) return;
+    const cible = Math.round((S.rq + S.q) / 2);
+    if (S.q === cible) return;
+    tic = performance.now();
+    if (S.q > cible) { S.q -= 1; S.rq += 1; vols.push({a: depuis, b: vers, t: 0}); }      // un électron passe de la règle à l'objet
+    else { S.q += 1; S.rq -= 1; vols.push({a: vers, b: depuis, t: 0}); }                   // un électron passe de l'objet à la règle
+  }
+  function animerVols() {
+    for (let i = vols.length - 1; i >= 0; i--) {
+      const v = vols[i]; v.t += .07; if (v.t >= 1) { vols.splice(i, 1); continue; }
+      const x = v.a.x + (v.b.x - v.a.x) * v.t, y = v.a.y + (v.b.y - v.a.y) * v.t - Math.sin(v.t * Math.PI) * 18;
+      ctx.save(); ctx.shadowColor = C.moins; ctx.shadowBlur = 12; particule(x, y, false, 7); ctx.restore();
+    }
+  }
+
+  // ------------------------------------------------------------ 1. frottement
+  function geomTissu() { return {x: W * .52, y: H * .58, w: W * .36, h: H * .22}; }
+  function dessinerFrott() {
+    fond();
+    const S = E.frott, verre = S.mat === 'verre', T = geomTissu();
+    // tissu
+    ombreSol(T.x + T.w / 2, T.w * .6, .3);
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+    const gt = ctx.createLinearGradient(T.x, T.y, T.x + T.w * .3, T.y + T.h);
+    if (verre) { gt.addColorStop(0, '#fbf6ee'); gt.addColorStop(.45, '#e9dfcf'); gt.addColorStop(.55, '#fffdf8'); gt.addColorStop(1, '#d8cbb6'); }
+    else { gt.addColorStop(0, '#a3343f'); gt.addColorStop(1, '#6e1e28'); }
+    ctx.fillStyle = gt; arrondi(T.x, T.y, T.w, T.h, verre ? 14 : 22); ctx.fill(); ctx.restore();
+    ctx.save(); arrondi(T.x, T.y, T.w, T.h, verre ? 14 : 22); ctx.clip();
+    if (verre) {      // plis et reflets de la soie
+      for (let i = 0; i < 5; i++) {
+        const x = T.x + T.w * (.1 + i * .2), sh = ctx.createLinearGradient(x - 30, 0, x + 30, 0);
+        sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.55)'); sh.addColorStop(1, 'rgba(180,160,130,.15)');
+        ctx.fillStyle = sh; ctx.beginPath(); ctx.moveTo(x - 20, T.y); ctx.quadraticCurveTo(x + 25, T.y + T.h * .5, x - 10, T.y + T.h); ctx.lineTo(x + 25, T.y + T.h); ctx.quadraticCurveTo(x + 55, T.y + T.h * .5, x + 15, T.y); ctx.fill();
+      }
+    } else {          // mailles du tricot
+      ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      for (let y = T.y + 6, r = 0; y < T.y + T.h; y += 9, r++) for (let x = T.x + (r % 2 ? 6 : 0); x < T.x + T.w; x += 12) {
+        ctx.strokeStyle = 'rgba(255,170,175,.22)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3, y + 6); ctx.lineTo(x + 6, y); ctx.stroke();
+        ctx.strokeStyle = 'rgba(40,0,5,.25)'; ctx.beginPath(); ctx.moveTo(x + 1, y + 2); ctx.lineTo(x + 3, y + 7); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(255,200,200,.18)'; ctx.lineWidth = 1;
+      for (let i = 0; i < 160; i++) { const x = T.x + ((i * 97) % 1000) / 1000 * T.w, y = T.y + ((i * 61) % 1000) / 1000 * T.h; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 4, y - 3); ctx.stroke(); }
+    }
+    ctx.restore();
+    texte(verre ? 'soie' : 'laine', T.x + T.w / 2, T.y + T.h + 18, C.texte, 16, true, 'center');
+    // charges du tissu : 12 protons, électrons selon le transfert
+    const donneur = verre ? 'regle' : 'tissu', n = S.n;
+    const sitesT = []; for (let i = 0; i < 12; i++) sitesT.push({x: T.x + 30 + (T.w - 60) * (i % 6) / 5, y: T.y + T.h * (i < 6 ? .33 : .7)});
+    const eT = sitesT.map(p => ({x: p.x + 8, y: p.y + 5}));
+    const g = geomRegle(P(S.rod));
+    const sitesR = []; for (let i = 0; i < 12; i++) sitesR.push({x: g.x0 + 14 + (g.L - 28) * i / 11, y: g.y - 4});
+    const eR = sitesR.map(p => ({x: p.x + 4, y: p.y + 9}));
+    // le donneur perd n électrons, l'accepteur les reçoit (déposés là où il a frotté)
+    const donE = donneur === 'tissu' ? eT : eR, accE = donneur === 'tissu' ? eR : eT;
+    donE.splice(0, n);
+    for (let i = 0; i < n; i++) {
+      if (donneur === 'tissu') { const c = S.contact[i] ?? .5; accE.push({x: g.x0 + g.L * c, y: g.y + (i % 2 ? 6 : -6)}); }
+      else accE.push({x: T.x + 24 + (T.w - 48) * ((i * 0.37) % 1), y: T.y + T.h * .5 + (i % 2 ? 10 : -10)});
+    }
+    const dessinerCharges = (plus, moins) => { if (toutes) { for (const p of plus) particule(p.x, p.y, true, 5.5); for (const m of moins) particule(m.x, m.y, false, 5.5); } else excesLocal(plus, moins, 30); };
+    dessinerCharges(sitesT, eT);
+    regle(P(S.rod), verre, survol || saisi);
+    dessinerCharges(sitesR, eR);
+    texte(verre ? 'baguette de verre' : 'règle en plastique', g.x0 + g.L / 2, g.y - 30, C.texte, 16, true, 'center');
+    animerVols();
+    const qR = donneur === 'tissu' ? -n : n;
+    $('l1').textContent = verre ? 'q (baguette)' : 'q (règle)'; $('l2').textContent = verre ? 'q (soie)' : 'q (laine)';
+    $('v1').textContent = fmtQ(qR); $('v2').textContent = fmtQ(-qR); $('v3').textContent = '0';
+    $('etat').textContent = n === 0 ? 'Les deux objets sont neutres : autant de charges + que de charges −.'
+      : `${n} électron${n > 1 ? 's sont passés' : ' est passé'} ${verre ? 'du verre à la soie' : 'de la laine à la règle'}. Les deux objets portent des charges opposées ; la charge totale reste nulle.`;
+  }
+  const fmtQ = q => q === 0 ? '0' : (q > 0 ? '+' : '−') + (Math.abs(q) === 1 ? '' : Math.abs(q)) + 'e';
+
+  // ------------------------------------------------------------ 2. contact
+  function influenceSphere(g, cx, cy, R, rq) {
+    const dx = cx - g.tip.x, dy = cy - g.tip.y, d = Math.max(Math.hypot(dx, dy) - R, 0) + 22;
+    const dec = Math.min(R * .95, 9000 * Math.abs(rq) / (d * d));
+    const L = Math.hypot(dx, dy) || 1, s = rq < 0 ? 1 : -1;          // règle − : électrons repoussés
+    return {dir: {x: s * dx / L, y: s * dy / L}, dec: rq === 0 ? 0 : dec, dist: Math.hypot(dx, dy) - R};
+  }
+  function dessinerContact() {
+    fond();
+    const S = E.contact, cx = W * .3, cy = H * .45, R = Math.min(W, H) * .13;
+    ombreSol(cx, 70, .45);
+    const tb = TABLE();
+    const gs = ctx.createLinearGradient(cx - 7, 0, cx + 7, 0); gs.addColorStop(0, 'rgba(40,30,25,.95)'); gs.addColorStop(.5, 'rgba(110,90,80,.9)'); gs.addColorStop(1, 'rgba(30,22,18,.95)');
+    ctx.fillStyle = gs; ctx.fillRect(cx - 7, cy + R - 4, 14, tb - cy - R - 6);
+    const gb = ctx.createLinearGradient(0, tb - 16, 0, tb); gb.addColorStop(0, '#9aa5b1'); gb.addColorStop(1, '#4d5662');
+    ctx.fillStyle = gb; ctx.beginPath(); ctx.ellipse(cx, tb - 8, 48, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c3ccd6'; ctx.beginPath(); ctx.ellipse(cx, tb - 12, 46, 8, 0, 0, 7); ctx.fill();
+    texte('support isolant', cx + 16, cy + R + (tb - cy - R) * .5, C.douce, 13);
+    sphereMetal(cx, cy, R);
+    const g = geomRegle(P(S.rod)), inf = influenceSphere(g, cx, cy, R, S.rq);
+    if (inf.dist < 4) transfert(S, g.tip, {x: cx + (g.tip.x - cx) * .7, y: cy + (g.tip.y - cy) * .7});
+    chargesSphere(cx, cy, R, S.q, inf.dir, inf.dec);
+    regle(P(S.rod), S.s > 0, survol || saisi); chargesRegle(g, S.rq);
+    animerVols();
+    texte('boule métallique', cx, cy - R - 18, C.texte, 16, true, 'center');
+    $('l1').textContent = 'q (' + (S.s > 0 ? 'baguette' : 'règle') + ')'; $('l2').textContent = 'q (boule)';
+    $('v1').textContent = fmtQ(S.rq); $('v2').textContent = fmtQ(S.q); $('v3').textContent = fmtQ(S.rq + S.q);
+    $('etat').textContent = inf.dist < 4 ? 'Contact : des électrons passent d\'un objet à l\'autre.'
+      : S.q !== 0 ? `La boule est électrisée par contact : elle porte une charge de même signe que l'objet qui l'a touchée (${fmtQ(S.q)}).`
+      : 'Approchez la règle jusqu\'à toucher la boule, puis éloignez-la.';
+  }
+
+  // ------------------------------------------------------------ 3. influence (pendule électrostatique)
+  function dessinerInfluence(dt) {
+    fond();
+    const S = E.influence, px = W * .36, py = H * .1, Lp = H * .5, R = Math.min(W, H) * .07;
+    const tb = TABLE(), xp = px - 110;
+    ombreSol(xp + 10, 80, .45);
+    const gb = ctx.createLinearGradient(0, tb - 18, 0, tb); gb.addColorStop(0, '#5a6573'); gb.addColorStop(1, '#2f3640');
+    ctx.fillStyle = gb; arrondi(xp - 50, tb - 18, 120, 18, 4); ctx.fill();
+    const gt = ctx.createLinearGradient(xp - 5, 0, xp + 5, 0); gt.addColorStop(0, '#7d8792'); gt.addColorStop(.45, '#f2f5f8'); gt.addColorStop(1, '#6c7680');
+    ctx.fillStyle = gt; ctx.fillRect(xp - 5, py - 14, 10, tb - 18 - py + 14);
+    const ga = ctx.createLinearGradient(0, py - 12, 0, py - 4); ga.addColorStop(0, '#f2f5f8'); ga.addColorStop(1, '#6c7680');
+    ctx.fillStyle = ga; ctx.fillRect(xp, py - 12, px - xp + 24, 8);
+    ctx.fillStyle = '#3a4350'; arrondi(xp - 9, py - 18, 18, 20, 3); ctx.fill();                 // noix de serrage
+    const bx = px + Lp * Math.sin(S.phi), by = py + Lp * Math.cos(S.phi);
+    const g = geomRegle(P(S.rod)), inf = influenceSphere(g, bx, by, R, S.rq);
+    // forces : attraction par influence + interaction entre charges si la boule est chargée
+    const dx = g.tip.x - bx, dy = g.tip.y - by, d = Math.max(Math.hypot(dx, dy), R + 4);
+    const Fi = S.rq ? 200 * S.rq * S.rq / Math.pow(d, 3) : 0, Fc = 86 * S.q * S.rq / (d * d);
+    const f = (Fi - Fc) * dx / d, phiEq = Math.max(-1.0, Math.min(1.0, Math.atan(f)));
+    S.phi += (phiEq - S.phi) * Math.min(1, dt * 6);
+    if (inf.dist < 3) transfert(S, g.tip, {x: bx, y: by});
+    ctx.strokeStyle = '#c9d2dc'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+    sphereMetal(bx, by, R, true);
+    chargesSphere(bx, by, R, S.q, inf.dir, inf.dec);
+    if (Math.abs(f) > 0.03) fleche(bx, by + R + 16, bx + Math.sign(f) * Math.min(90, 40 + Math.abs(f) * 120), by + R + 16, C.force, 3, 13);
+    regle(P(S.rod), S.s > 0, survol || saisi); chargesRegle(g, S.rq);
+    animerVols();
+    texte('pendule électrostatique', px, py - 22, C.texte, 16, true, 'center');
+    $('l1').textContent = 'q (' + (S.s > 0 ? 'baguette' : 'règle') + ')'; $('l2').textContent = 'q (boule)';
+    $('v1').textContent = fmtQ(S.rq); $('v2').textContent = fmtQ(S.q); $('v3').textContent = fmtQ(S.rq + S.q);
+    $('etat').textContent = S.q !== 0
+      ? 'La boule a touché la règle : elle a pris une charge de même signe, elle est maintenant repoussée. Déchargez-la pour recommencer.'
+      : inf.dec > 3 ? 'Influence : les électrons libres se déplacent dans la boule, qui reste neutre. La face proche porte une charge de signe opposé : la boule est attirée.'
+      : 'Approchez la règle de la boule, sans la toucher.';
+  }
+
+  // ------------------------------------------------------------ 4. électroscope
+  function geomElectro() {
+    const cx = W * .38, plaqueY = H * .2, plaqueW = Math.min(W * .16, 150), charY = H * .62, Lf = H * .17;
+    return {cx, plaqueY, plaqueW, charY, Lf, cage: {x: cx - W * .15, y: H * .34, w: W * .30, h: H * .52}};
+  }
+  function dessinerElectro(dt) {
+    fond();
+    const S = E.electro, G = geomElectro(), N = 16;
+    const g = geomRegle(P(S.rod));
+    const dP = Math.hypot(g.tip.x - (G.cx + G.plaqueW / 2), g.tip.y - G.plaqueY);
+    const sDec = S.rq ? Math.min(.75, 150 * Math.abs(S.rq) / Math.pow(Math.max(dP, 14), 2)) : 0;
+    const dir = S.rq < 0 ? 1 : -1;                                   // règle − : électrons repoussés vers les feuilles
+    const contact = g.tip.x <= G.cx + G.plaqueW / 2 + 4 && g.tip.x >= G.cx - G.plaqueW / 2 && Math.abs(g.tip.y - G.plaqueY) < 16;
+    if (contact) transfert(S, g.tip, {x: G.cx + G.plaqueW * .3, y: G.plaqueY});
+    // positions : u = 0 (plateau) → 1 (bout des feuilles)
+    const uP = []; for (let i = 0; i < N; i++) uP.push((i + .5) / N);
+    const Ne = N - S.q, uE = [];
+    // une charge en excès se répartit sur tout le conducteur : moitié sur le plateau, moitié sur les feuilles
+    if (Ne <= N) {
+      const ordre = []; for (let i = 0; i < N / 2; i++) ordre.push(N - 1 - i, i);      // électrons retirés aux deux extrémités
+      const retires = new Set(ordre.slice(0, N - Ne));
+      for (let i = 0; i < N; i++) if (!retires.has(i)) uE.push(uP[i]);
+    } else {
+      for (let i = 0; i < N; i++) uE.push(uP[i]);
+      for (let i = 0; i < Ne - N; i++) uE.push(i % 2 ? .08 + .04 * i : .8 + .03 * i);
+    }
+    const uEd = uE.map(u => Math.max(0, Math.min(1, u + dir * sDec)));
+    const qF = uP.filter(u => u > .7).length - uEd.filter(u => u > .7).length;   // charge des feuilles
+    const cible = Math.min(1.3, Math.abs(qF) * .25);
+    S.theta += (cible - S.theta) * Math.min(1, dt * 5);
+    const th = S.theta;
+    const pos = (u, i) => {
+      if (u < .35) return {x: G.cx - G.plaqueW / 2 + 10 + (G.plaqueW - 20) * u / .35, y: G.plaqueY - 1};
+      if (u < .7) return {x: G.cx, y: G.plaqueY + (G.charY - G.plaqueY) * (u - .35) / .35};
+      const t = Math.min(1, (u - .7) / .3), cote = i % 2 ? 1 : -1, a = cote * th / 2, l = 8 + (G.Lf - 14) * t;
+      return {x: G.cx + Math.sin(a) * l, y: G.charY + Math.cos(a) * l};
+    };
+    const tb = TABLE(), cg = G.cage, haut = cg.y, bas = tb - 22;
+    ombreSol(G.cx, cg.w * .62, .45);
+    // socle en bois
+    const gw = ctx.createLinearGradient(0, bas, 0, tb); gw.addColorStop(0, '#9b6a42'); gw.addColorStop(1, '#5e3b22');
+    ctx.fillStyle = gw; arrondi(cg.x - 16, bas, cg.w + 32, tb - bas, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(cg.x - 14, bas + 1, cg.w + 28, 2);
+    // fond de la cloche (arrière), échelle graduée
+    ctx.save(); ctx.beginPath(); ctx.moveTo(cg.x, bas); ctx.lineTo(cg.x, haut + 60); ctx.quadraticCurveTo(cg.x, haut, cg.x + 60, haut);
+    ctx.lineTo(cg.x + cg.w - 60, haut); ctx.quadraticCurveTo(cg.x + cg.w, haut, cg.x + cg.w, haut + 60); ctx.lineTo(cg.x + cg.w, bas); ctx.closePath();
+    const gv = ctx.createLinearGradient(cg.x, 0, cg.x + cg.w, 0); gv.addColorStop(0, 'rgba(150,200,230,.16)'); gv.addColorStop(.5, 'rgba(150,200,230,.05)'); gv.addColorStop(1, 'rgba(150,200,230,.16)');
+    ctx.fillStyle = gv; ctx.fill(); ctx.restore();
+    ctx.strokeStyle = 'rgba(230,220,180,.35)'; ctx.lineWidth = 1;
+    for (let k = -6; k <= 6; k++) { const a = k * .1, r1 = G.Lf + 6, r2 = G.Lf + (k % 2 ? 11 : 16);
+      ctx.beginPath(); ctx.moveTo(G.cx + Math.sin(a) * r1, G.charY + Math.cos(a) * r1); ctx.lineTo(G.cx + Math.sin(a) * r2, G.charY + Math.cos(a) * r2); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(G.cx, G.charY, G.Lf + 6, Math.PI / 2 - .62, Math.PI / 2 + .62); ctx.stroke();
+    // tige métallique
+    const gtg = ctx.createLinearGradient(G.cx - 4, 0, G.cx + 4, 0); gtg.addColorStop(0, '#8a6a2a'); gtg.addColorStop(.5, '#f3d78e'); gtg.addColorStop(1, '#7a5a1f');
+    ctx.fillStyle = gtg; ctx.fillRect(G.cx - 3.5, G.plaqueY, 7, G.charY - G.plaqueY);
+    // bouchon isolant (caoutchouc)
+    const gbo = ctx.createLinearGradient(0, haut - 8, 0, haut + 14); gbo.addColorStop(0, '#5b4436'); gbo.addColorStop(1, '#2c1f17');
+    ctx.fillStyle = gbo; arrondi(G.cx - 22, haut - 8, 44, 22, 6); ctx.fill();
+    texte('bouchon isolant', G.cx + 30, haut + 3, C.douce, 12);
+    // plateau (disque vu en perspective)
+    const gpl = ctx.createLinearGradient(G.cx - G.plaqueW / 2, 0, G.cx + G.plaqueW / 2, 0); gpl.addColorStop(0, '#a07a2e'); gpl.addColorStop(.4, '#fbe7a6'); gpl.addColorStop(1, '#8c6823');
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = '#7a5a1f'; ctx.beginPath(); ctx.ellipse(G.cx, G.plaqueY + 3, G.plaqueW / 2, 9, 0, 0, 7); ctx.fill(); ctx.restore();
+    ctx.fillStyle = gpl; ctx.beginPath(); ctx.ellipse(G.cx, G.plaqueY, G.plaqueW / 2, 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.ellipse(G.cx - G.plaqueW * .15, G.plaqueY - 2, G.plaqueW * .22, 2.5, 0, 0, 7); ctx.fill();
+    // feuilles d'or, fines et brillantes
+    for (const cote of [-1, 1]) {
+      const a = cote * th / 2, x2 = G.cx + Math.sin(a) * G.Lf, y2 = G.charY + Math.cos(a) * G.Lf;
+      const nx = Math.cos(a) * 4.5, ny = -Math.sin(a) * 4.5;
+      const gf = ctx.createLinearGradient(G.cx - nx, G.charY - ny, G.cx + nx, G.charY + ny); gf.addColorStop(0, '#c99a24'); gf.addColorStop(.5, '#fff1b0'); gf.addColorStop(1, '#b8860b');
+      ctx.fillStyle = gf; ctx.beginPath(); ctx.moveTo(G.cx - nx, G.charY - ny); ctx.lineTo(x2 - nx * .8, y2 - ny * .8); ctx.lineTo(x2 + nx * .8, y2 + ny * .8); ctx.lineTo(G.cx + nx, G.charY + ny); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#c9a24a'; ctx.beginPath(); ctx.arc(G.cx, G.charY, 5, 0, 7); ctx.fill();
+    const pP = uP.map((u, i) => pos(u, i)), pE = uEd.map((u, i) => { const p = pos(u, i + 1); return {x: p.x + 3, y: p.y + 4}; });
+    if (toutes) { pP.forEach(p => particule(p.x, p.y, true, 5.5)); pE.forEach(p => particule(p.x, p.y, false, 5.5)); }
+    else excesLocal(pP, pE, 16);
+    // vitre de la cloche (avant) : reflets
+    ctx.save(); ctx.beginPath(); ctx.moveTo(cg.x, bas); ctx.lineTo(cg.x, haut + 60); ctx.quadraticCurveTo(cg.x, haut, cg.x + 60, haut);
+    ctx.lineTo(cg.x + cg.w - 60, haut); ctx.quadraticCurveTo(cg.x + cg.w, haut, cg.x + cg.w, haut + 60); ctx.lineTo(cg.x + cg.w, bas);
+    ctx.strokeStyle = 'rgba(210,235,255,.6)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cg.x + 18, bas - 20); ctx.lineTo(cg.x + 18, haut + 70); ctx.quadraticCurveTo(cg.x + 20, haut + 22, cg.x + 62, haut + 16); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cg.x + cg.w - 16, bas - 30); ctx.lineTo(cg.x + cg.w - 16, haut + 80); ctx.stroke();
+    texte('plateau', G.cx - G.plaqueW / 2 - 10, G.plaqueY, C.texte, 14, false, 'right');
+    texte('feuilles', G.cx - G.Lf * .9, G.charY + G.Lf * .8, C.texte, 14, false, 'right');
+    regle(P(S.rod), S.s > 0, survol || saisi); chargesRegle(g, S.rq);
+    animerVols();
+    $('l1').textContent = 'q (' + (S.s > 0 ? 'baguette' : 'règle') + ')'; $('l2').textContent = 'q (électroscope)';
+    $('v1').textContent = fmtQ(S.rq); $('v2').textContent = fmtQ(S.q); $('v3').textContent = fmtQ(S.rq + S.q);
+    const ecart = Math.abs(qF) > 0;
+    $('etat').textContent = contact ? 'Contact : des électrons passent entre la règle et le plateau.'
+      : S.q !== 0 ? `Électrisation par contact : l'électroscope garde la charge ${fmtQ(S.q)} ; les feuilles, de même signe, restent écartées même loin de la règle.`
+      : ecart ? 'Influence : l\'électroscope reste neutre, mais ses électrons se déplacent. Les feuilles portent des charges de même signe et s\'écartent. Éloignez la règle : elles retombent.'
+      : 'Approchez la règle du plateau (influence), puis touchez le plateau (contact).';
+  }
+
+  // ------------------------------------------------------------ boucle d'animation
+  let tPrec = performance.now();
+  function boucle(t) {
+    const dt = Math.min(.05, (t - tPrec) / 1000); tPrec = t;
+    if (W) { ctx.clearRect(0, 0, W, H); ({frott: dessinerFrott, contact: dessinerContact, influence: dessinerInfluence, electro: dessinerElectro})[mode](dt); }
+    requestAnimationFrame(boucle);
+  }
+
+  // ------------------------------------------------------------ interactions
+  const pos = ev => { const r = cv.getBoundingClientRect(); return {x: ev.clientX - r.left, y: ev.clientY - r.top}; };
+  function surRegle(p) { const g = geomRegle(P(E[mode].rod)); return p.x > g.x0 - 8 && p.x < g.x1 + 8 && Math.abs(p.y - g.y) < g.h / 2 + 10; }
+  cv.addEventListener('pointerdown', ev => { const p = pos(ev); if (!surRegle(p)) return; saisi = true; depart = {p, r: P(E[mode].rod)}; cv.setPointerCapture(ev.pointerId); cv.classList.add('saisi'); });
+  cv.addEventListener('pointermove', ev => {
+    const p = pos(ev);
+    if (!saisi) { survol = surRegle(p); cv.style.cursor = survol ? 'grab' : 'default'; return; }
+    const S = E[mode], ancien = P(S.rod);
+    const x = Math.max(.1, Math.min(.92, (depart.r.x + p.x - depart.p.x) / W)), y = Math.max(.08, Math.min(.86, (depart.r.y + p.y - depart.p.y) / H));
+    S.rod = {x, y};
+    if (mode === 'frott') frotter(ancien, P(S.rod));
+  });
+  const lacher = () => { saisi = false; cv.classList.remove('saisi'); };
+  cv.addEventListener('pointerup', lacher); cv.addEventListener('pointercancel', lacher);
+  function frotter(a, b) {
+    const S = E.frott, g = geomRegle(b), T = geomTissu();
+    const recouvre = g.x1 > T.x && g.x0 < T.x + T.w && g.y + g.h / 2 > T.y && g.y - g.h / 2 < T.y + T.h;
+    if (!recouvre) return;
+    S.acc += Math.hypot(b.x - a.x, b.y - a.y);
+    if (S.acc > 70 && S.n < 8) {
+      S.acc = 0;
+      const xm = Math.max(T.x, g.x0), xM = Math.min(T.x + T.w, g.x1), c = ((xm + xM) / 2 - g.x0) / g.L;
+      S.contact.push(Math.max(.05, Math.min(.95, c + (Math.random() - .5) * .25)));
+      const verre = S.mat === 'verre', pT = {x: (xm + xM) / 2, y: T.y + T.h * .5}, pR = {x: (xm + xM) / 2, y: g.y};
+      vols.push(verre ? {a: pR, b: pT, t: 0} : {a: pT, b: pR, t: 0});
+      S.n += 1;
+    }
+  }
+
+  // ------------------------------------------------------------ panneaux
+  const ASTUCE = {frott: 'Faites glisser la règle sur le tissu, plusieurs fois.', contact: 'Déplacez la règle : touchez la boule, puis éloignez-la.',
+                  influence: 'Approchez la règle de la boule sans la toucher.', electro: 'Approchez la règle du plateau, puis touchez-le.'};
+  const NOTE = {frott: 'Seuls les électrons passent d\'un objet à l\'autre ; les charges + restent fixes.', contact: 'Dans le métal, les électrons libres se déplacent ; sur la règle (isolant), seules les charges en excès sont représentées.',
+                influence: 'Sur la règle (isolant), seules les charges en excès sont représentées.', electro: 'Sur la règle (isolant), seules les charges en excès sont représentées.'};
+  function choisir(m, maj = true) {
+    mode = m; vols.length = 0;
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+    document.querySelectorAll('[data-panneau]').forEach(el => el.hidden = !el.dataset.panneau.split(' ').includes(m));
+    $('astuce').textContent = ASTUCE[m]; $('note-leg').textContent = NOTE[m];
+    if (m !== 'frott') document.querySelectorAll('#r-signe button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === E[m].s));
+    if (maj) history.replaceState(null, '', '#' + m);
+  }
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => choisir(b.dataset.mode)));
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (ASTUCE[h]) choisir(h, false); });
+  $('f-mat').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; E.frott = init().frott; E.frott.mat = b.dataset.v; vols.length = 0;
+    document.querySelectorAll('#f-mat button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $('r-signe').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; const S = E[mode]; S.s = +b.dataset.v; S.rq = S.s * QMAX;
+    document.querySelectorAll('#r-signe button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $('recharger').addEventListener('click', () => { const S = E[mode]; S.rq = S.s * QMAX; });
+  $('decharger').addEventListener('click', () => { E[mode].q = 0; });
+  $('o-toutes').addEventListener('change', ev => { toutes = ev.target.checked; });
+  $('o-charges').addEventListener('change', ev => { voirCharges = ev.target.checked; });
+  $('reinit').addEventListener('click', () => { E[mode] = init()[mode]; vols.length = 0; if (mode === 'frott') document.querySelectorAll('#f-mat button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === 'plastique')); choisir(mode, false); });
+
+  const h0 = location.hash.slice(1);
+  choisir(ASTUCE[h0] ? h0 : 'frott', false);
+  taille(); requestAnimationFrame(boucle);
+})();
+</script>
+</body>
+</html>

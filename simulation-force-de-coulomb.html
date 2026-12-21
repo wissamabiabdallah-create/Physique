@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Force de Coulomb et champ électrique — simulation</title>
+<style>
+:root{
+  --fond:#f6f8fb; --surface:#ffffff; --encre:#1c2a3b; --encre-douce:#55657a; --trait:#d6dde7;
+  --prune:#521753; --bleu:#0a5498; --cyan:#02a0da; --magenta:#b0156a; --jaune:#e0a800;
+  --astre:#e6f3fb; --astre-bord:#0a5498; --ligne:#7fa7cf; --sol:#8a6a3a; --grille:#9aa9b8;
+  --ui:"Gill Sans","Gill Sans MT","Seravek","Trebuchet MS",sans-serif;
+  --math:"Cambria","Cambria Math","STIX Two Text","Times New Roman",serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --fond:#10161f; --surface:#18212d; --encre:#e4ebf3; --encre-douce:#9fb0c3; --trait:#2c3a4b;
+    --prune:#d9a3dc; --bleu:#7db8ec; --cyan:#4cc6f2; --magenta:#f06aad; --jaune:#f2c84b;
+    --astre:#1d3550; --astre-bord:#7db8ec; --ligne:#4f7aa6; --sol:#c9a26b; --grille:#5d6e80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --fond:#10161f; --surface:#18212d; --encre:#e4ebf3; --encre-douce:#9fb0c3; --trait:#2c3a4b;
+  --prune:#d9a3dc; --bleu:#7db8ec; --cyan:#4cc6f2; --magenta:#f06aad; --jaune:#f2c84b;
+  --astre:#1d3550; --astre-bord:#7db8ec; --ligne:#4f7aa6; --sol:#c9a26b; --grille:#5d6e80;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--fond);color:var(--encre);font-family:var(--ui);font-size:17px;line-height:1.4}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 22px;border-bottom:1px solid var(--trait);background:var(--surface)}
+h1{margin:0;font-size:1.45rem;font-weight:600;color:var(--prune);letter-spacing:.01em}
+nav{display:flex;gap:4px;background:var(--fond);padding:4px;border-radius:12px;border:1px solid var(--trait)}
+nav button{font:inherit;font-size:.95rem;border:0;background:transparent;color:var(--encre-douce);padding:7px 14px;border-radius:9px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--surface);color:var(--bleu);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+nav button:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;padding:18px 22px;max-width:1400px;margin:0 auto}
+.scene{position:relative;background:var(--surface);border:1px solid var(--trait);border-radius:16px;overflow:hidden;aspect-ratio:16/10;align-self:start}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.saisi{cursor:grabbing}
+.astuce{position:absolute;left:14px;bottom:10px;margin:0;font-size:.85rem;color:var(--encre-douce);pointer-events:none}
+aside{display:flex;flex-direction:column;gap:14px}
+.bloc{background:var(--surface);border:1px solid var(--trait);border-radius:14px;padding:14px 16px}
+.bloc h2{margin:0 0 8px;font-size:1rem;font-weight:600;color:var(--bleu)}
+.mesure{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--trait)}
+.mesure:last-child{border-bottom:0}
+.mesure span:first-child{font-family:var(--math);font-style:italic;font-size:1.1rem}
+.mesure output{font-variant-numeric:tabular-nums;font-size:1.15rem;font-weight:600}
+.mesure output.fort{color:var(--magenta)}
+.formule{font-family:var(--math);font-size:1.15rem;text-align:center;margin:6px 0 2px}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px}
+.frac span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.vec{position:relative;display:inline-block}
+.vec::before{content:"";position:absolute;left:5%;right:0;top:-.12em;height:.5em;
+  background:linear-gradient(currentColor,currentColor) left 45%/88% 1px no-repeat;}
+.vec::after{content:"";position:absolute;right:-.06em;top:-.18em;border:0.18em solid transparent;border-left:0.28em solid currentColor;transform:translateY(-.02em)}
+label.bascule{display:flex;align-items:center;gap:10px;padding:4px 0;cursor:pointer}
+label.bascule input{width:20px;height:20px;accent-color:var(--bleu)}
+.curseur{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:4px 0}
+.curseur span{font-family:var(--math);font-style:italic}
+.curseur input{width:100%;accent-color:var(--bleu)}
+.curseur output{min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}
+.legende{display:grid;gap:6px;font-size:.92rem}
+.legende div{display:flex;align-items:center;gap:8px}
+.pastille{width:26px;height:4px;border-radius:2px;flex:none}
+.note{font-size:.88rem;color:var(--encre-douce);margin:6px 0 0}
+button.action{font:inherit;font-size:.95rem;border:1px solid var(--trait);background:var(--fond);color:var(--encre);border-radius:10px;padding:8px 12px;cursor:pointer}
+[hidden]{display:none!important}
+@media (max-width:860px){
+  main{grid-template-columns:1fr;padding:12px}
+  .scene{aspect-ratio:4/3}
+  header{padding:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.scene{background:#05080f}
+select{font:inherit;font-size:1rem;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--trait);background:var(--fond);color:var(--encre)}
+.planetes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.planetes button{font:inherit;font-size:.9rem;padding:7px 4px;border-radius:9px;border:1px solid var(--trait);background:var(--fond);color:var(--encre);cursor:pointer}
+.planetes button[aria-pressed="true"]{border-color:var(--bleu);color:var(--bleu);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--bleu)}
+.astuce{color:#c9d6e6;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.choix{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0}
+.choix button{font:inherit;font-size:.92rem;padding:7px 4px;border-radius:9px;border:1px solid var(--trait);background:var(--fond);color:var(--encre);cursor:pointer}
+.choix button[aria-pressed="true"]{border-color:var(--bleu);color:var(--bleu);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--bleu)}
+.mesure output.force{color:#d9741a}
+.signe{font-weight:700;padding:2px 8px;border-radius:8px;font-size:.95rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Force de Coulomb et champ électrique</h1>
+  <nav role="tablist" aria-label="Situation étudiée">
+    <button role="tab" aria-selected="true" data-mode="coulomb">Loi de Coulomb</button>
+    <button role="tab" aria-selected="false" data-mode="charge">Champ d'une charge</button>
+    <button role="tab" aria-selected="false" data-mode="plaques">Champ uniforme</button>
+    <button role="tab" aria-selected="false" data-mode="deux">Deux charges</button>
+  </nav>
+</header>
+<main>
+  <section class="scene" aria-label="Zone de simulation">
+    <canvas id="c" tabindex="0" aria-label="Déplacez les charges et le point M avec la souris, le doigt ou les flèches du clavier"></canvas>
+    <p class="astuce" id="astuce"></p>
+  </section>
+  <aside>
+    <!-- 1. Loi de Coulomb -->
+    <div class="bloc" data-panneau="coulomb">
+      <h2>Charges</h2>
+      <div class="curseur"><span>q<sub>A</sub></span><input type="range" id="c-qA" min="-10" max="10" step="1" value="2" aria-label="Charge qA en microcoulombs"><output id="c-qA-v"></output></div>
+      <div class="curseur"><span>q<sub>B</sub></span><input type="range" id="c-qB" min="-10" max="10" step="1" value="-5" aria-label="Charge qB en microcoulombs"><output id="c-qB-v"></output></div>
+      <p class="note">Charges en microcoulombs (µC). Déplacez A et B pour changer la distance.</p>
+    </div>
+    <div class="bloc" data-panneau="coulomb">
+      <h2>Interaction</h2>
+      <div class="mesure"><span>d</span><output id="c-d">—</output></div>
+      <div class="mesure"><span>F</span><output id="c-F" class="force">—</output></div>
+      <div class="mesure"><span style="font-style:normal;font-family:var(--ui);font-size:1rem">nature</span><output id="c-nat">—</output></div>
+      <p class="formule"><span class="vec">F</span><sub>A/B</sub> = <span class="frac"><span>k · q<sub>A</sub> · q<sub>B</sub></span><span>d²</span></span> <span class="vec">u</span><sub>AB</sub></p>
+      <p class="formule" id="c-vec" style="font-size:1.05rem"></p>
+      <p class="note">k = 9,0 × 10⁹ N·m²·C⁻² ; <span class="vec">F</span><sub>B/A</sub> = − <span class="vec">F</span><sub>A/B</sub></p>
+    </div>
+    <!-- 2. Champ d'une charge -->
+    <div class="bloc" data-panneau="charge" hidden>
+      <h2>Charge source</h2>
+      <div class="curseur"><span>Q</span><input type="range" id="s-Q" min="-10" max="10" step="1" value="5" aria-label="Charge Q en nanocoulombs"><output id="s-Q-v"></output></div>
+      <h2 style="margin-top:10px">Charge placée en M</h2>
+      <div class="choix" id="s-test" role="group" aria-label="Charge placée en M">
+        <button type="button" data-v="0" aria-pressed="true">Aucune</button>
+        <button type="button" data-v="1" aria-pressed="false">q = +1 nC</button>
+        <button type="button" data-v="-1" aria-pressed="false">q = −1 nC</button>
+        <button type="button" data-v="2" aria-pressed="false">q = +2 nC</button>
+      </div>
+    </div>
+    <div class="bloc" data-panneau="charge" hidden>
+      <h2>Au point M</h2>
+      <div class="mesure"><span>d</span><output id="s-d">—</output></div>
+      <div class="mesure"><span>E</span><output id="s-E" class="fort">—</output></div>
+      <div class="mesure" id="s-Fl"><span>F</span><output id="s-F" class="force">—</output></div>
+      <p class="formule"><span class="vec">E</span> = <span class="frac"><span>k · Q</span><span>d²</span></span> <span class="vec">u</span>&emsp; <span class="vec">F</span> = q · <span class="vec">E</span></p>
+    </div>
+    <!-- 3. Champ uniforme -->
+    <div class="bloc" data-panneau="plaques" hidden>
+      <h2>Condensateur plan</h2>
+      <div class="curseur"><span>U</span><input type="range" id="p-U" min="0" max="500" step="10" value="200" aria-label="Tension U en volts"><output id="p-U-v"></output></div>
+      <div class="curseur"><span>d</span><input type="range" id="p-d" min="2" max="10" step="0.5" value="4" aria-label="Distance entre les plaques en centimètres"><output id="p-d-v"></output></div>
+      <h2 style="margin-top:10px">Particule placée en M</h2>
+      <div class="choix" id="p-part" role="group" aria-label="Particule placée en M">
+        <button type="button" data-v="-1" aria-pressed="true">Électron</button>
+        <button type="button" data-v="1" aria-pressed="false">Proton</button>
+      </div>
+    </div>
+    <div class="bloc" data-panneau="plaques" hidden>
+      <h2>Entre les plaques</h2>
+      <div class="mesure"><span>E</span><output id="p-E" class="fort">—</output></div>
+      <div class="mesure"><span>F</span><output id="p-F" class="force">—</output></div>
+      <p class="formule">E = <span class="frac"><span>U</span><span>d</span></span>&emsp; <span class="vec">F</span> = q · <span class="vec">E</span></p>
+      <p class="note">Le champ est le même en tout point entre les plaques (loin des bords).</p>
+    </div>
+    <!-- 4. Deux charges -->
+    <div class="bloc" data-panneau="deux" hidden>
+      <h2>Charges</h2>
+      <div class="curseur"><span>q<sub>A</sub></span><input type="range" id="d-qA" min="-10" max="10" step="1" value="6" aria-label="Charge qA en nanocoulombs"><output id="d-qA-v"></output></div>
+      <div class="curseur"><span>q<sub>B</sub></span><input type="range" id="d-qB" min="-10" max="10" step="1" value="-3" aria-label="Charge qB en nanocoulombs"><output id="d-qB-v"></output></div>
+      <p class="note">Charges en nanocoulombs (nC). Les charges A et B se déplacent aussi.</p>
+    </div>
+    <div class="bloc" data-panneau="deux" hidden>
+      <h2>Au point M</h2>
+      <div class="mesure"><span>E<sub>A</sub></span><output id="d-EA">—</output></div>
+      <div class="mesure"><span>E<sub>B</sub></span><output id="d-EB">—</output></div>
+      <div class="mesure"><span>E</span><output id="d-E" class="fort">—</output></div>
+      <p class="formule"><span class="vec">E</span> = <span class="vec">E</span><sub>A</sub> + <span class="vec">E</span><sub>B</sub></p>
+      <p class="note">Le point ✕ sur la droite (AB) est le point où le champ total est nul.</p>
+    </div>
+    <div class="bloc">
+      <h2>Afficher</h2>
+      <label class="bascule" data-panneau="charge plaques deux" hidden><input type="checkbox" id="o-lignes" checked> Lignes de champ</label>
+      <label class="bascule" data-panneau="charge plaques deux" hidden><input type="checkbox" id="o-carte"> Carte des vecteurs champ</label>
+      <label class="bascule" data-panneau="deux" hidden><input type="checkbox" id="o-para" checked> Construction de la somme</label>
+      <label class="bascule" data-panneau="deux" hidden><input type="checkbox" id="o-int" checked> Intensité du champ (couleurs)</label>
+      <label class="bascule" data-panneau="coulomb charge"><input type="checkbox" id="o-u" checked> Vecteur unitaire</label>
+      <div class="curseur"><span style="font-style:normal;font-family:var(--ui)">Taille des flèches</span><input type="range" id="echelle" min="0.5" max="4" step="0.25" value="1.5" aria-label="Taille des flèches"><output id="echelle-v">×1,5</output></div>
+    </div>
+    <div class="bloc legende" id="legende"></div>
+    <button class="action" id="reinit">Réinitialiser</button>
+  </aside>
+</main>
+<script>
+(() => {
+  const k = 9.0e9, e = 1.6e-19;
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const fmt = (x, n) => x.toLocaleString('fr-FR', {minimumFractionDigits: n, maximumFractionDigits: n});
+  const SUP = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+  function sci(x, n = 2) {               // écriture scientifique : 4,5 × 10³
+    if (x === 0) return '0';
+    const s = x < 0 ? '−' : '', a = Math.abs(x), p = Math.floor(Math.log10(a)), m = a / Math.pow(10, p);
+    if (p >= -2 && p <= 3) return s + fmt(a, Math.max(0, n - 1 - p));
+    let mm = +m.toFixed(n - 1), pp = p; if (mm >= 10) { mm /= 10; pp += 1; }
+    return s + fmt(mm, n - 1) + ' × 10' + String(pp).split('').map(c => SUP[c]).join('');
+  }
+  const COUL = {plus: '#ef4a5f', moins: '#3d8fe6', E: '#ff5aa8', F: '#ffab40', u: '#5fd3f7', EAB: '#8cc4f2',
+                ligne: 'rgba(160,198,240,0.55)', grille: 'rgba(205,218,236,0.55)', texte: '#e8eef6', douce: '#a9b8c9',
+                jaune: '#ffd24d', halo: 'rgba(6,10,20,0.85)'};
+  const MATH = 'Cambria, "Cambria Math", "STIX Two Text", "Times New Roman", serif';
+  const UI = getComputedStyle(document.body).fontFamily;
+  let mode = 'coulomb', W = 0, H = 0, dpr = 1, saisi = null, survol = null, echelle = 1.5;
+  const init = () => ({
+    coulomb: {A: {x: .35, y: .5}, B: {x: .65, y: .5}, qA: 2, qB: -5},
+    charge: {O: {x: .32, y: .55}, M: {x: .5, y: .38}, Q: 5, q: 0},
+    plaques: {M: {x: .55, y: .5}, U: 200, d: 4, p: -1},
+    deux: {A: {x: .3, y: .62}, B: {x: .72, y: .55}, M: {x: .52, y: .3}, qA: 6, qB: -3},
+  });
+  let E = init();
+  const opt = {lignes: true, carte: false, para: true, intensite: true, u: true};
+
+  // ------------------------------------------------------------ dessin
+  function taille() {
+    const r = cv.parentElement.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); dessiner();
+  }
+  new ResizeObserver(taille).observe(cv.parentElement);
+  const P = p => ({x: p.x * W, y: p.y * H});
+  const cmPx = () => W / 100;                     // l'écran fait 100 cm de large
+  function fond() {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0f1b30'); g.addColorStop(1, '#0a1220');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const pas = cmPx() * 5;                       // quadrillage de 5 cm
+    ctx.strokeStyle = 'rgba(140,170,210,0.08)'; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += pas) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += pas) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    // repère d'échelle
+    const L = cmPx() * 10, x0 = W - L - 20, y0 = H - 20;
+    ctx.strokeStyle = COUL.douce; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.moveTo(x0, y0 - 5); ctx.lineTo(x0, y0); ctx.lineTo(x0 + L, y0); ctx.lineTo(x0 + L, y0 - 5); ctx.stroke();
+    texte('10 cm', x0 + L / 2, y0 - 12, COUL.douce, 13, false, 'center');
+  }
+  function fleche(x1, y1, x2, y2, c, ep = 3, tete = 12) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy); if (L < 1) return;
+    const ux = dx / L, uy = dy / L, t = Math.min(tete, L * .6);
+    ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = ep; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - ux * t * .7, y2 - uy * t * .7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - ux * t - uy * t * .42, y2 - uy * t + ux * t * .42);
+    ctx.lineTo(x2 - ux * t + uy * t * .42, y2 - uy * t - ux * t * .42); ctx.closePath(); ctx.fill();
+  }
+  function vecteur(x1, y1, x2, y2, c, ep = 4, tete = 15) { fleche(x1, y1, x2, y2, COUL.halo, ep + 4, tete + 3); fleche(x1, y1, x2, y2, c, ep, tete); }
+  function texte(t, x, y, c, tPx = 16, gras = false, align = 'left', ital = false, halo = COUL.halo) {
+    ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.font = `${ital ? 'italic ' : ''}${gras ? '600 ' : ''}${tPx}px ${ital ? MATH : UI}`;
+    if (halo) { ctx.lineWidth = 4; ctx.strokeStyle = halo; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); }
+    ctx.fillStyle = c; ctx.fillText(t, x, y); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+  function etiq(lettre, indice, x, y, c, tPx = 21) {
+    ctx.font = `italic ${tPx}px ${MATH}`; ctx.textBaseline = 'alphabetic';
+    const w = ctx.measureText(lettre).width;
+    ctx.lineWidth = 4; ctx.strokeStyle = COUL.halo; ctx.lineJoin = 'round'; ctx.strokeText(lettre, x, y);
+    ctx.fillStyle = c; ctx.fillText(lettre, x, y);
+    const yf = y - tPx * .9; ctx.strokeStyle = c; ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.moveTo(x + 1, yf); ctx.lineTo(x + w, yf); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + w + 1, yf); ctx.lineTo(x + w - 4, yf - 3); ctx.lineTo(x + w - 4, yf + 3); ctx.closePath(); ctx.fill();
+    if (indice) { ctx.font = `${tPx * .62}px ${UI}`; ctx.lineWidth = 2.5; ctx.strokeStyle = COUL.halo; ctx.strokeText(indice, x + w + 2, y + tPx * .25); ctx.fillStyle = c; ctx.fillText(indice, x + w + 2, y + tPx * .25); }
+  }
+  function rayon(q) { return 10 + 4.5 * Math.cbrt(Math.abs(q) || 0.3); }
+  function charge(x, y, q, nom, actif) {
+    const r = rayon(q), pos = q > 0, neutre = q === 0;
+    const base = neutre ? '#8a96a6' : pos ? COUL.plus : COUL.moins;
+    const g = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(.25, base); g.addColorStop(1, neutre ? '#4a5563' : pos ? '#8f1424' : '#123f7a');
+    ctx.save(); ctx.shadowColor = base; ctx.shadowBlur = neutre ? 0 : 18;
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${r * 1.15}px ${UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(neutre ? '0' : pos ? '+' : '−', x, y + 1); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    if (actif) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.stroke(); ctx.restore(); }
+    if (nom) texte(nom, x, y - r - 16, COUL.texte, 20, true, 'center');
+  }
+  function pointM(x, y) {
+    if (survol === 'M' || saisi === 'M') { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.stroke(); ctx.restore(); }
+    ctx.fillStyle = COUL.texte; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = COUL.halo; ctx.lineWidth = 2; ctx.stroke();
+    texte('M', x + 10, y - 14, COUL.texte, 19, false, 'left', true);
+  }
+  const pointille = (a, b) => { ctx.setLineDash([5, 6]); ctx.strokeStyle = 'rgba(230,238,250,0.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); };
+  const cap = L => Math.min(L, Math.min(W, H) * .42);
+
+  // ------------------------------------------------------------ 1. loi de Coulomb
+  function dessinerCoulomb() {
+    fond();
+    const S = E.coulomb, a = P(S.A), b = P(S.B), qA = S.qA * 1e-6, qB = S.qB * 1e-6;
+    const dx = b.x - a.x, dy = b.y - a.y, dPx = Math.hypot(dx, dy) || 1, ux = dx / dPx, uy = dy / dPx;
+    const d = dPx / cmPx() / 100, F = k * Math.abs(qA * qB) / (d * d);
+    pointille(a, b);
+    texte('d = ' + fmt(d * 100, 1) + ' cm', (a.x + b.x) / 2 - uy * 30, (a.y + b.y) / 2 + ux * 30, COUL.douce, 15, false, 'center');
+    const rA = rayon(S.qA), rB = rayon(S.qB);
+    if (opt.u) { const ox = -uy * 34, oy = ux * 34;
+                 vecteur(a.x + ox, a.y + oy, a.x + ox + ux * 50, a.y + oy + uy * 50, COUL.u, 3, 11);
+                 etiq('u', 'AB', a.x + ox + ux * 18 - uy * 18 - 4, a.y + oy + uy * 18 + ux * 18 + 14, COUL.u, 18); }
+    if (F > 0) {
+      const sens = Math.sign(qA * qB);   // + : répulsion, − : attraction
+      // force exercée par A sur B (appliquée en B) ; force exercée par B sur A (appliquée en A)
+      let L = cap(echelle * 80 * F);
+      if (sens < 0) L = Math.min(L, dPx * 0.45);         // en attraction, les flèches ne se croisent pas
+      vecteur(b.x, b.y, b.x + sens * ux * L, b.y + sens * uy * L, COUL.F, 4.5, 17);
+      vecteur(a.x, a.y, a.x - sens * ux * L, a.y - sens * uy * L, COUL.F, 4.5, 17);
+      etiq('F', 'A/B', b.x + sens * ux * L * .55 + uy * 30 - 12, b.y + sens * uy * L * .55 - ux * 30 + 2, COUL.F);
+      etiq('F', 'B/A', a.x - sens * ux * L * .55 + uy * 30 - 12, a.y - sens * uy * L * .55 - ux * 30 + 2, COUL.F);
+    }
+    charge(a.x, a.y, S.qA, 'A', survol === 'A' || saisi === 'A');
+    charge(b.x, b.y, S.qB, 'B', survol === 'B' || saisi === 'B');
+    $('c-d').textContent = fmt(d * 100, 1) + ' cm';
+    $('c-F').textContent = F > 0 ? sci(F) + ' N' : '0 N';
+    const nat = qA * qB > 0 ? 'répulsion' : qA * qB < 0 ? 'attraction' : 'aucune';
+    $('c-nat').textContent = nat;
+    const val = k * qA * qB / (d * d);
+    $('c-vec').innerHTML = F > 0 ? `<span class="vec">F</span><sub>A/B</sub> = ${val > 0 ? '+' : '−'} ${sci(Math.abs(val))} N · <span class="vec">u</span><sub>AB</sub>` : '';
+  }
+
+  // ------------------------------------------------------------ 2. champ d'une charge
+  function dessinerCharge() {
+    fond();
+    const S = E.charge, O = P(S.O), Q = S.Q * 1e-9, r0 = rayon(S.Q);
+    const Eref = k * 5e-9 / 0.04;                 // référence : 5 nC à 20 cm
+    if (opt.lignes && S.Q !== 0) {
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8 + Math.PI / 16, ex = Math.cos(a), ey = Math.sin(a), far = Math.hypot(W, H);
+        ctx.strokeStyle = COUL.ligne; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(O.x + ex * r0, O.y + ey * r0); ctx.lineTo(O.x + ex * far, O.y + ey * far); ctx.stroke();
+        for (const f of [3.4, 6.5, 10]) {
+          const s = r0 * f, dir = Math.sign(S.Q);
+          fleche(O.x + ex * (s - 8 * dir), O.y + ey * (s - 8 * dir), O.x + ex * (s + 8 * dir), O.y + ey * (s + 8 * dir), 'rgba(190,220,250,0.85)', 1.7, 12);
+        }
+      }
+    }
+    if (opt.carte && S.Q !== 0) {
+      const pas = Math.max(46, Math.min(W, H) / 9);
+      for (let x = pas / 2; x < W; x += pas) for (let y = pas / 2; y < H; y += pas) {
+        const dx = x - O.x, dy = y - O.y, dp = Math.hypot(dx, dy); if (dp < r0 + 10) continue;
+        const d = dp / cmPx() / 100, Ev = k * Math.abs(Q) / (d * d), L = Math.min(echelle * 60 * Ev / Eref, pas * .85), s = Math.sign(Q);
+        fleche(x, y, x + s * dx / dp * L, y + s * dy / dp * L, COUL.grille, 1.8, 8);
+      }
+    }
+    let M = P(S.M), dx = M.x - O.x, dy = M.y - O.y, dp = Math.hypot(dx, dy);
+    if (dp < r0 + 12) { dx = dx / (dp || 1) * (r0 + 12); dy = dy / (dp || 1) * (r0 + 12); M = {x: O.x + dx, y: O.y + dy}; dp = r0 + 12; S.M = {x: M.x / W, y: M.y / H}; }
+    const ux = dx / dp, uy = dy / dp, d = dp / cmPx() / 100, Ev = k * Math.abs(Q) / (d * d), s = Math.sign(Q);
+    pointille(O, M);
+    if (opt.u) { vecteur(O.x + ux * (r0 + 2), O.y + uy * (r0 + 2), O.x + ux * (r0 + 48), O.y + uy * (r0 + 48), COUL.u, 3, 11);
+                 etiq('u', '', O.x + ux * (r0 + 22) + uy * 18 - 6, O.y + uy * (r0 + 22) - ux * 18 + 16, COUL.u, 19); }
+    charge(O.x, O.y, S.Q, 'O', survol === 'O' || saisi === 'O');
+    if (S.Q !== 0) {
+      const L = cap(echelle * 60 * Ev / Eref);
+      vecteur(M.x, M.y, M.x + s * ux * L, M.y + s * uy * L, COUL.E, 4.5, 17);
+      etiq('E', '', M.x + s * ux * Math.min(L, 70) * .5 - uy * 24 - 6, M.y + s * uy * Math.min(L, 70) * .5 + ux * 24 + 6, COUL.E);
+    }
+    let F = 0;
+    if (S.q !== 0) {
+      const q = S.q * 1e-9; F = Math.abs(q) * Ev;
+      const sF = s * Math.sign(q), L = cap(echelle * 60 * F / (1e-9 * Eref)), ox = uy * 9, oy = -ux * 9;
+      if (S.Q !== 0) vecteur(M.x + ox, M.y + oy, M.x + ox + sF * ux * L, M.y + oy + sF * uy * L, COUL.F, 4, 15);
+      if (S.Q !== 0) etiq('F', '', M.x + sF * ux * Math.min(L, 70) * .5 + uy * 30 - 6, M.y + sF * uy * Math.min(L, 70) * .5 - ux * 30 + 6, COUL.F);
+      charge(M.x, M.y, S.q, null, false);
+      texte('M', M.x + 14, M.y - 16, COUL.texte, 19, false, 'left', true);
+    } else pointM(M.x, M.y);
+    $('s-d').textContent = fmt(d * 100, 1) + ' cm';
+    $('s-E').textContent = S.Q !== 0 ? sci(Ev) + ' N·C⁻¹' : '0';
+    $('s-Fl').hidden = S.q === 0;
+    $('s-F').textContent = sci(F) + ' N';
+  }
+
+  // ------------------------------------------------------------ 3. champ uniforme (condensateur plan)
+  function geomPlaques() {
+    const S = E.plaques, ech = (H * .72) / 10, ecart = S.d * ech;     // 10 cm occupent 72 % de la hauteur
+    const xc = W * .52, larg = W * .66, yh = H / 2 - ecart / 2, yb = H / 2 + ecart / 2;
+    return {x0: xc - larg / 2, x1: xc + larg / 2, yh, yb};
+  }
+  function dessinerPlaques() {
+    fond();
+    const S = E.plaques, G = geomPlaques(), Ev = S.U / (S.d / 100), Eref = 5000;
+    const ep = 9;
+    // plaques
+    for (const [y, pos] of [[G.yh, true], [G.yb, false]]) {
+      const g = ctx.createLinearGradient(0, y - ep, 0, y + ep); g.addColorStop(0, '#c9d3de'); g.addColorStop(.5, '#8f9cab'); g.addColorStop(1, '#5d6a79');
+      ctx.fillStyle = g; ctx.fillRect(G.x0, pos ? y - ep : y, G.x1 - G.x0, ep);
+      const n = 12;
+      for (let i = 0; i < n; i++) texte(pos ? '+' : '−', G.x0 + (G.x1 - G.x0) * (i + .5) / n, pos ? y - ep - 12 : y + ep + 13, pos ? COUL.plus : COUL.moins, 18, true, 'center', false, null);
+      texte(pos ? 'P' : 'N', G.x1 + 14, pos ? y - ep / 2 : y + ep / 2, pos ? COUL.plus : COUL.moins, 20, true, 'left');
+    }
+    // générateur
+    const xg = G.x0 - 46;
+    ctx.strokeStyle = COUL.douce; ctx.lineWidth = 1.6; ctx.beginPath();
+    ctx.moveTo(G.x0, G.yh - ep / 2); ctx.lineTo(xg, G.yh - ep / 2); ctx.lineTo(xg, G.yb + ep / 2); ctx.lineTo(G.x0, G.yb + ep / 2); ctx.stroke();
+    ctx.fillStyle = '#0f1b30'; ctx.fillRect(xg - 14, H / 2 - 14, 28, 28); ctx.strokeRect(xg - 14, H / 2 - 14, 28, 28);
+    texte('=', xg, H / 2, COUL.texte, 18, true, 'center', false, null);
+    fleche(xg - 30, G.yb, xg - 30, G.yh, COUL.douce, 1.6, 11);
+    texte('U = ' + S.U + ' V', xg - 38, H / 2, COUL.texte, 16, true, 'right');
+    // distance
+    const xd = G.x1 + 44; ctx.strokeStyle = COUL.douce; ctx.lineWidth = 1.2;
+    fleche(xd, H / 2, xd, G.yh, COUL.douce, 1.2, 9); fleche(xd, H / 2, xd, G.yb, COUL.douce, 1.2, 9);
+    texte('d', xd + 10, H / 2, COUL.texte, 18, false, 'left', true);
+    if (S.U > 0) {
+      if (opt.lignes) {
+        const n = 9;
+        for (let i = 0; i < n; i++) {
+          const x = G.x0 + (G.x1 - G.x0) * (i + .5) / n;
+          ctx.strokeStyle = COUL.ligne; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, G.yh + 2); ctx.lineTo(x, G.yb - 2); ctx.stroke();
+          const ym = (G.yh + G.yb) / 2; fleche(x, ym - 8, x, ym + 8, 'rgba(190,220,250,0.85)', 1.7, 12);
+        }
+      }
+      if (opt.carte) {
+        const pas = Math.max(40, (G.x1 - G.x0) / 9), L = Math.min(echelle * 30 * Ev / Eref, (G.yb - G.yh) * .4);
+        for (let x = G.x0 + pas / 2; x < G.x1; x += pas) for (let y = G.yh + pas * .4; y < G.yb - L; y += pas * .8) fleche(x, y, x, y + L, COUL.grille, 1.8, 8);
+      }
+    }
+    let M = P(S.M); M.x = Math.max(G.x0 + 14, Math.min(G.x1 - 14, M.x)); M.y = Math.max(G.yh + 14, Math.min(G.yb - 14, M.y));
+    S.M = {x: M.x / W, y: M.y / H};
+    const L = cap(echelle * 30 * Ev / Eref), F = e * Ev;
+    if (S.U > 0) {
+      vecteur(M.x - 9, M.y, M.x - 9, M.y + L, COUL.E, 4.5, 17);
+      etiq('E', '', M.x - 40, M.y + Math.min(L, 60) * .6, COUL.E);
+      vecteur(M.x + 9, M.y, M.x + 9, M.y + S.p * L, COUL.F, 4.5, 17);
+      etiq('F', '', M.x + 20, M.y + S.p * Math.min(L, 60) * .6 + (S.p < 0 ? 6 : 0), COUL.F);
+    }
+    charge(M.x, M.y, S.p, null, survol === 'M' || saisi === 'M');
+    texte(S.p < 0 ? 'électron' : 'proton', M.x + 44, M.y - 20, COUL.texte, 15, false, 'left');
+    $('p-E').textContent = sci(Ev) + ' V·m⁻¹';
+    $('p-F').textContent = sci(F) + ' N';
+  }
+
+  // ------------------------------------------------------------ 4. deux charges
+  function champ(x, y) {
+    const S = E.deux, a = P(S.A), b = P(S.B); let gx = 0, gy = 0;
+    for (const [p, q] of [[a, S.qA], [b, S.qB]]) { const dx = x - p.x, dy = y - p.y, r2 = dx * dx + dy * dy + 1, r = Math.sqrt(r2); gx += q * dx / (r2 * r); gy += q * dy / (r2 * r); }
+    return {gx, gy};
+  }
+  function champReel(p, q, M) { // champ créé en M (N/C) et vecteur en px
+    const dx = M.x - p.x, dy = M.y - p.y, dp = Math.hypot(dx, dy) || 1, d = dp / cmPx() / 100, Ev = k * Math.abs(q * 1e-9) / (d * d), s = Math.sign(q);
+    return {E: Ev, ux: s * dx / dp, uy: s * dy / dp};
+  }
+  function carteIntensite() {
+    const pas = 5, nx = Math.ceil(W / pas), ny = Math.ceil(H / pas);
+    const oc = carteIntensite.oc || (carteIntensite.oc = document.createElement('canvas')); oc.width = nx; oc.height = ny;
+    const g = oc.getContext('2d'), img = g.createImageData(nx, ny), d = img.data, S = E.deux;
+    const ref = Math.max(Math.abs(S.qA), Math.abs(S.qB), 1) / Math.pow(Math.min(W, H) * .5, 2);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const {gx, gy} = champ(i * pas + 2, j * pas + 2), t = Math.max(0, Math.min(1, (Math.log10(Math.hypot(gx, gy) / ref + 1e-12) + 1.4) / 2.9));
+      const o = (j * nx + i) * 4; d[o] = 60 + 195 * t * t; d[o + 1] = 90 + 150 * t; d[o + 2] = 170 + 80 * t; d[o + 3] = 135 * t * t;
+    }
+    g.putImageData(img, 0, 0); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(oc, 0, 0, nx * pas, ny * pas); ctx.restore();
+  }
+  function dessinerDeux() {
+    fond();
+    const S = E.deux, a = P(S.A), b = P(S.B), rA = rayon(S.qA), rB = rayon(S.qB);
+    if (opt.intensite) carteIntensite();
+    if (opt.lignes) {
+      ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      for (const [c, q, r, autre, rAutre] of [[a, S.qA, rA, b, rB], [b, S.qB, rB, a, rA]]) {
+        if (q === 0) continue;
+        const n = Math.round(6 + 1.6 * Math.abs(q)), sens = Math.sign(q);
+        for (let i = 0; i < n; i++) {
+          const ang = 2 * Math.PI * (i + .5) / n + (c === b ? .2 : 0);
+          let x = c.x + Math.cos(ang) * (r + 2), y = c.y + Math.sin(ang) * (r + 2); const pts = [[x, y]];
+          for (let s = 0; s < 1200; s++) {
+            const {gx, gy} = champ(x, y), L = Math.hypot(gx, gy); if (L < 1e-12) break;
+            x += sens * gx / L * 3; y += sens * gy / L * 3; pts.push([x, y]);
+            if (x < -30 || y < -30 || x > W + 30 || y > H + 30) break;
+            if (Math.hypot(x - autre.x, y - autre.y) < rAutre + 2) break;
+          }
+          ctx.strokeStyle = COUL.ligne; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke();
+          let acc = 0;
+          for (let j = 1; j < pts.length - 4; j++) {
+            acc += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]);
+            if (acc > 150) { acc = 0; const [p0, p1] = sens > 0 ? [pts[j], pts[j + 4]] : [pts[j + 4], pts[j]]; fleche(p0[0], p0[1], p1[0], p1[1], 'rgba(190,220,250,0.85)', 1.6, 11); }
+          }
+        }
+      }
+    }
+    if (opt.carte) {
+      const pas = Math.max(44, Math.min(W, H) / 10);
+      for (let x = pas / 2; x < W; x += pas) for (let y = pas / 2; y < H; y += pas) {
+        if (Math.hypot(x - a.x, y - a.y) < rA + 8 || Math.hypot(x - b.x, y - b.y) < rB + 8) continue;
+        const M = {x, y}, ea = champReel(a, S.qA, M), eb = champReel(b, S.qB, M);
+        const ex = ea.E * ea.ux + eb.E * eb.ux, ey = ea.E * ea.uy + eb.E * eb.uy, Ev = Math.hypot(ex, ey); if (!Ev) continue;
+        const L = Math.min(echelle * 60 * Ev / (k * 5e-9 / 0.04), pas * .8);
+        fleche(x, y, x + ex / Ev * L, y + ey / Ev * L, COUL.grille, 1.8, 8);
+      }
+    }
+    // point de champ nul sur la droite (AB)
+    if (S.qA && S.qB && !(S.qA === -S.qB)) {
+      const sA = Math.sqrt(Math.abs(S.qA)), sB = Math.sqrt(Math.abs(S.qB));
+      const t = S.qA * S.qB > 0 ? sA / (sA + sB) : sA / (sA - sB);
+      const z = {x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t};
+      if (z.x > 0 && z.x < W && z.y > 0 && z.y < H) {
+        ctx.save(); ctx.shadowColor = COUL.jaune; ctx.shadowBlur = 14; ctx.strokeStyle = COUL.jaune; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(z.x - 7, z.y - 7); ctx.lineTo(z.x + 7, z.y + 7); ctx.moveTo(z.x + 7, z.y - 7); ctx.lineTo(z.x - 7, z.y + 7); ctx.stroke(); ctx.restore();
+        etiq('E', '', z.x + 12, z.y - 10, COUL.jaune, 17); texte('= 0', z.x + 26, z.y - 16, COUL.jaune, 15, true);
+      }
+    }
+    const M = P(S.M);
+    pointille(a, M); pointille(b, M);
+    charge(a.x, a.y, S.qA, 'A', survol === 'A' || saisi === 'A');
+    charge(b.x, b.y, S.qB, 'B', survol === 'B' || saisi === 'B');
+    const dansA = Math.hypot(M.x - a.x, M.y - a.y) < rA + 6, dansB = Math.hypot(M.x - b.x, M.y - b.y) < rB + 6;
+    if (!dansA && !dansB) {
+      const ea = champReel(a, S.qA, M), eb = champReel(b, S.qB, M);
+      const ex = ea.E * ea.ux + eb.E * eb.ux, ey = ea.E * ea.uy + eb.E * eb.uy, Et = Math.hypot(ex, ey);
+      const Eref = k * 5e-9 / 0.04, mx = Math.max(ea.E, eb.E, Et), ech = Math.min(echelle * 60 / Eref, Math.min(W, H) * .32 / (mx || 1));
+      const A2 = {x: M.x + ea.E * ea.ux * ech, y: M.y + ea.E * ea.uy * ech}, B2 = {x: M.x + eb.E * eb.ux * ech, y: M.y + eb.E * eb.uy * ech}, T = {x: M.x + ex * ech, y: M.y + ey * ech};
+      if (opt.para) {
+        ctx.fillStyle = 'rgba(255,90,168,0.10)'; ctx.beginPath(); ctx.moveTo(M.x, M.y); ctx.lineTo(A2.x, A2.y); ctx.lineTo(T.x, T.y); ctx.lineTo(B2.x, B2.y); ctx.closePath(); ctx.fill();
+        ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(230,238,250,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(A2.x, A2.y); ctx.lineTo(T.x, T.y); ctx.lineTo(B2.x, B2.y); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (S.qA) vecteur(M.x, M.y, A2.x, A2.y, COUL.EAB, 3.5, 13);
+      if (S.qB) vecteur(M.x, M.y, B2.x, B2.y, COUL.EAB, 3.5, 13);
+      vecteur(M.x, M.y, T.x, T.y, COUL.E, 4.8, 17);
+      const bout = (p, ind, c, t) => { const dx = p.x - M.x, dy = p.y - M.y, L = Math.hypot(dx, dy) || 1; etiq('E', ind, p.x + dx / L * 16 - (dx < 0 ? 26 : 0), p.y + dy / L * 16 + (dy > 0 ? 18 : 0), c, t); };
+      if (S.qA) bout(A2, 'A', COUL.EAB, 20); if (S.qB) bout(B2, 'B', COUL.EAB, 20); bout(T, '', COUL.E, 22);
+      $('d-EA').textContent = sci(ea.E) + ' N·C⁻¹'; $('d-EB').textContent = sci(eb.E) + ' N·C⁻¹'; $('d-E').textContent = sci(Et) + ' N·C⁻¹';
+    } else { $('d-EA').textContent = $('d-EB').textContent = $('d-E').textContent = '—'; }
+    pointM(M.x, M.y);
+  }
+
+  function dessiner() {
+    if (!W) return;
+    ctx.clearRect(0, 0, W, H);
+    ({coulomb: dessinerCoulomb, charge: dessinerCharge, plaques: dessinerPlaques, deux: dessinerDeux})[mode]();
+  }
+
+  // ------------------------------------------------------------ panneaux
+  const LEG = {
+    coulomb: [[COUL.F, 'Forces F A/B et F B/A'], [COUL.u, 'Vecteur unitaire u AB'], [COUL.plus, 'Charge positive'], [COUL.moins, 'Charge négative']],
+    charge: [[COUL.E, 'Vecteur champ E en M'], [COUL.F, 'Force F = q·E sur la charge placée en M'], [COUL.u, 'Vecteur unitaire u, de O vers M'], ['#7fa7cf', 'Lignes de champ']],
+    plaques: [[COUL.E, 'Champ électrique E'], [COUL.F, 'Force F = q·E sur la particule'], ['#7fa7cf', 'Lignes de champ']],
+    deux: [['#5d9fdb', 'E A et E B : champs créés par A et par B'], [COUL.E, 'Champ total E = E A + E B'], ['#7fa7cf', 'Lignes de champ'], ['#e0a800', '✕ : champ total nul']],
+  };
+  const ASTUCE = {coulomb: 'Déplacez les charges A et B.', charge: 'Déplacez le point M ou la charge Q.', plaques: 'Déplacez la particule entre les plaques.', deux: 'Déplacez le point M, ou les charges A et B.'};
+  function choisir(m, maj = true) {
+    mode = m;
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+    document.querySelectorAll('[data-panneau]').forEach(el => el.hidden = !el.dataset.panneau.split(' ').includes(m));
+    $('legende').innerHTML = '<h2 style="margin:0 0 4px;font-size:1rem;color:var(--bleu)">Légende</h2>' + LEG[m].map(([c, t]) => `<div><span class="pastille" style="background:${c}"></span>${t}</div>`).join('');
+    $('astuce').textContent = ASTUCE[m];
+    if (maj) history.replaceState(null, '', '#' + m);
+    dessiner();
+  }
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => choisir(b.dataset.mode)));
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (LEG[h]) choisir(h, false); });
+  const signe = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+  function synchro() {
+    $('c-qA').value = E.coulomb.qA; $('c-qB').value = E.coulomb.qB; $('s-Q').value = E.charge.Q;
+    $('d-qA').value = E.deux.qA; $('d-qB').value = E.deux.qB; $('p-U').value = E.plaques.U; $('p-d').value = E.plaques.d;
+    $('c-qA-v').textContent = signe(E.coulomb.qA) + ' µC'; $('c-qB-v').textContent = signe(E.coulomb.qB) + ' µC';
+    $('s-Q-v').textContent = signe(E.charge.Q) + ' nC'; $('d-qA-v').textContent = signe(E.deux.qA) + ' nC'; $('d-qB-v').textContent = signe(E.deux.qB) + ' nC';
+    $('p-U-v').textContent = E.plaques.U + ' V'; $('p-d-v').textContent = fmt(E.plaques.d, 1) + ' cm';
+    document.querySelectorAll('#s-test button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === E.charge.q));
+    document.querySelectorAll('#p-part button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === E.plaques.p));
+    dessiner();
+  }
+  for (const [id, obj, cle] of [['c-qA', 'coulomb', 'qA'], ['c-qB', 'coulomb', 'qB'], ['s-Q', 'charge', 'Q'], ['d-qA', 'deux', 'qA'], ['d-qB', 'deux', 'qB'], ['p-U', 'plaques', 'U'], ['p-d', 'plaques', 'd']])
+    $(id).addEventListener('input', ev => { E[obj][cle] = +ev.target.value; synchro(); });
+  $('s-test').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) { E.charge.q = +b.dataset.v; synchro(); } });
+  $('p-part').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) { E.plaques.p = +b.dataset.v; synchro(); } });
+  for (const [id, cle] of [['o-lignes', 'lignes'], ['o-carte', 'carte'], ['o-para', 'para'], ['o-int', 'intensite'], ['o-u', 'u']])
+    $(id).addEventListener('change', ev => { opt[cle] = ev.target.checked; dessiner(); });
+  $('echelle').addEventListener('input', ev => { echelle = +ev.target.value; $('echelle-v').textContent = '×' + fmt(echelle, echelle % 1 ? 2 : 0).replace(/0$/, ''); dessiner(); });
+  $('reinit').addEventListener('click', () => { E = init(); echelle = 1.5; $('echelle').value = 1.5; $('echelle-v').textContent = '×1,5'; synchro(); });
+
+  // ------------------------------------------------------------ interactions
+  function cibles() {
+    const S = E[mode];
+    if (mode === 'coulomb') return [['A', S.A, rayon(S.qA) + 6], ['B', S.B, rayon(S.qB) + 6]];
+    if (mode === 'charge') return [['M', S.M, 22], ['O', S.O, rayon(S.Q) + 6]];
+    if (mode === 'plaques') return [['M', S.M, 22]];
+    return [['M', S.M, 20], ['A', S.A, rayon(S.qA) + 6], ['B', S.B, rayon(S.qB) + 6]];
+  }
+  function cible(x, y) { for (const [n, p, r] of cibles()) if (Math.hypot(p.x * W - x, p.y * H - y) <= r) return n; return null; }
+  const pos = ev => { const r = cv.getBoundingClientRect(); return {x: ev.clientX - r.left, y: ev.clientY - r.top}; };
+  let attente = false;
+  function deplacer(p) {
+    E[mode][saisi] = {x: Math.max(.02, Math.min(.98, p.x / W)), y: Math.max(.03, Math.min(.97, p.y / H))};
+    if (!attente) { attente = true; requestAnimationFrame(() => { attente = false; dessiner(); }); }
+  }
+  cv.addEventListener('pointerdown', ev => { const p = pos(ev); saisi = cible(p.x, p.y) || (mode === 'coulomb' ? null : 'M'); if (!saisi) return; cv.setPointerCapture(ev.pointerId); cv.classList.add('saisi'); deplacer(p); });
+  cv.addEventListener('pointermove', ev => {
+    if (saisi) { deplacer(pos(ev)); return; }
+    const p = pos(ev), c = cible(p.x, p.y); cv.style.cursor = c ? 'grab' : 'crosshair';
+    if (c !== survol) { survol = c; dessiner(); }
+  });
+  const lacher = () => { saisi = null; cv.classList.remove('saisi'); dessiner(); };
+  cv.addEventListener('pointerup', lacher); cv.addEventListener('pointercancel', lacher);
+  cv.addEventListener('pointerleave', () => { if (survol) { survol = null; dessiner(); } });
+  cv.addEventListener('keydown', ev => {
+    const d = {ArrowLeft: [-.01, 0], ArrowRight: [.01, 0], ArrowUp: [0, -.01], ArrowDown: [0, .01]}[ev.key]; if (!d) return;
+    ev.preventDefault(); const f = ev.shiftKey ? 5 : 1, cle = mode === 'coulomb' ? 'B' : 'M', p = E[mode][cle];
+    E[mode][cle] = {x: Math.max(.02, Math.min(.98, p.x + d[0] * f)), y: Math.max(.03, Math.min(.97, p.y + d[1] * f))}; dessiner();
+  });
+
+  const h0 = location.hash.slice(1);
+  choisir(LEG[h0] ? h0 : 'coulomb', false);
+  synchro(); taille();
+})();
+</script>
+</body>
+</html>

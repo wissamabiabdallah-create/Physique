@@ -503,21 +503,24 @@ function dessinerScene(){
       cx.beginPath();cx.arc(X,Y,5,0,7);cx.fillStyle=c;cx.fill();
       etiquette(`S (${fr(S.x)} ; ${fr(S.y)})`,X,Y-16,c);}
     if(!enVol||etat.t>=r.tFin){const F=r.fin,X=px(F.x),Y=py(F.y);cx.beginPath();cx.arc(X,Y,5,0,7);cx.fillStyle=c;cx.fill();
-      etiquette(r.ev.type==="sol"?`chute : x = ${fr(F.x)} m`:`choc : y = ${fr(F.y)} m`,X,Y-16,c);}
+      etiquette(r.ev.type==="sol"?`point de chute : x = ${fr(F.x)} m`:`choc : y = ${fr(F.y)} m`,X,Y-16,c);}
   }
-  // flèche et portée
+  // flèche et portée (mesurées à partir du niveau du point de lancement)
   if(r&&etat.fleche){
-    const c=C["--cote"], ys=py(0);
-    const S=r.sommet||{x:r.p.x0,y:r.p.y0,t:0};
-    if(tC>=S.t&&S.y>0){const X=px(S.x)+9;
-      fleche(X,ys-1,X,py(S.y)+1,c,1.8,8,true);
-      ligne(px(S.x),py(S.y),X+4,py(S.y),c,1,[2,3]);
-      etiquette(`flèche : ${fr(S.y)} m`,X+6,(ys+py(S.y))/2,c,"left");}
-    const finie=!enVol||etat.t>=r.tFin;
-    if(finie&&r.ev.type==="sol"&&r.tFin>0){const Y=ys+34,X1=px(r.p.x0),X2=px(r.fin.x);
-      fleche(X1,Y,X2,Y,c,1.8,8,true);
-      ligne(X1,ys+2,X1,Y+5,c,1,[2,3]);ligne(X2,ys+2,X2,Y+5,c,1,[2,3]);
-      etiquette(`portée : ${fr(r.fin.x-r.p.x0)} m`,(X1+X2)/2,Y+13,c);}
+    const c=C["--cote"], Y0=py(r.p.y0), Xm=px(r.p.x0), fp=flechePortee(r);
+    // ligne horizontale passant par le point de lancement
+    ligne(px(etat.vue.X0),Y0,px(etat.vue.X1),Y0,c,1,[6,4]);
+    if(fp){
+      if(tC>=fp.tS){const X=px(fp.xS)+9;
+        fleche(X,Y0-1,X,py(fp.yS)+1,c,1.8,8,true);
+        ligne(px(fp.xS),py(fp.yS),X+4,py(fp.yS),c,1,[2,3]);
+        const court=Y0-py(fp.yS)<34;etiquette(`flèche h = ${fr(fp.h)} m`,court?X-4:X+6,court?py(fp.yS)-14:(Y0+py(fp.yS))/2,c,court?"center":"left");}
+      if(fp.atteint&&tC>=fp.tD){const XD=px(fp.xD),ecart=py(0)-Y0,Y=Y0+(ecart>55?32:ecart+34);
+        cx.beginPath();cx.arc(XD,Y0,5,0,7);cx.fillStyle=c;cx.fill();
+        fleche(Xm,Y,XD,Y,c,1.8,8,true);
+        ligne(Xm,Y0+2,Xm,Y+5,c,1,[2,3]);ligne(XD,Y0+2,XD,Y+5,c,1,[2,3]);
+        etiquette(`portée d = ${fr(fp.d)} m`,(Xm+XD)/2,Y+13,c);}
+    }
   }
   // règle verticale
   const xr=etat.curX, c2=C["--accent-2"];
@@ -538,6 +541,11 @@ function dessinerScene(){
   }
   if(r&&etat.acc&&enVol&&etat.t<r.tFin){const X=px(b.x),Y=py(b.y);fleche(X,Y,X,Y+46,"#23A15B",3,10);grandeur("a","",X+8,Y+40,"#23A15B",T(),"left",true);texte("= ",X+8+T()*0.75,Y+40,"#23A15B",T()*0.9,"left","middle");grandeur("g","",X+8+T()*1.6,Y+40,"#23A15B",T(),"left",true);}
   for(const c of etat.confettis){cx.save();cx.translate(c.x,c.y);cx.rotate(c.r);cx.fillStyle=c.c;cx.globalAlpha=Math.max(0,Math.min(1,c.vie));cx.fillRect(-c.s/2,-c.s/4,c.s,c.s/2);cx.restore();}
+}
+function flechePortee(r){ // h = V0² sin²α / (2g) ; d = V0² sin 2α / g ; n'existent que pour α > 0
+  if(!(r.vy0>1e-9))return null;
+  const g=r.p.g, tS=r.vy0/g, tD=2*r.vy0/g, h=r.vy0*r.vy0/(2*g), d=r.vx0*tD;
+  return {tS,tD,h,d,xS:r.p.x0+r.vx0*tS,yS:r.p.y0+h,xD:r.p.x0+d,atteint:tD<=r.tFin+1e-9};
 }
 function yEnX(r,X){if(r.vx0<=1e-9||X<r.p.x0)return null;const t=(X-r.p.x0)/r.vx0;if(t>r.tFin+1e-9)return null;return echantillon(r,t).y;}
 
@@ -611,6 +619,9 @@ function majEquations(){
     <div class="eq">${it("y")} = −½ <i>g</i> <i>t</i>² + ${sub("V","0")} sin <i>α</i> · <i>t</i> + ${sub("y","0")} = ${somme([[-g/2,it("t")+"<sup>2</sup>"],[vy,it("t")],[P.y0,""]])}</div></div>
   <div class="eq-bloc"><div class="eq-titre">Équation de la trajectoire</div>
     <div class="eq">${traj}</div></div>
+  ${vy>1e-9&&vxs>0?`<div class="eq-bloc"><div class="eq-titre">Flèche et portée (à partir du niveau du point de lancement)</div>
+    <div class="eq"><i>h</i> = <i>y</i><sub>S</sub> − ${sub("y","0")} = ${sub("V","0")}² sin²<i>α</i> / (2<i>g</i>) = <span class="num">${nb(vy*vy/(2*g))}</span> m</div>
+    <div class="eq"><i>d</i> = ${sub("V","0")}² sin 2<i>α</i> / <i>g</i> = <span class="num">${nb(P.v0*P.v0*Math.sin(2*a)/g)}</span> m</div></div>`:""}
   <div class="eq-note">Les constantes des primitives viennent des conditions initiales à <i>t</i> = 0 : ${sub("V","x")}(0) = ${sub("V","0")} cos <i>α</i>, ${sub("V","y")}(0) = ${sub("V","0")} sin <i>α</i>, <i>x</i>(0) = ${sub("x","0")}, <i>y</i>(0) = ${sub("y","0")}. Unités : m, s, m/s.</div>`;
 }
 function majHisto(){
@@ -627,7 +638,10 @@ function resultat(r){
   if(r.ev.type==="obstacle")return {txt:"Obstacle !",court:"Obstacle",ok:false,detail:`À l'abscisse de l'obstacle (<b>x = ${fr(r.p.xo)} m</b>), le projectile est à <b>y = ${fr(F.y)} m</b> : plus bas que le haut de l'obstacle (${fr(r.p.ho)} m).`};
   let d=`Le projectile arrive au sol en <b>x = ${fr(F.x)} m</b>, à <b>t = ${fr(F.t)} s</b>.`;
   if(r.sommet)d+=` Sommet de la trajectoire : <b>x = ${fr(r.sommet.x)} m</b> ; <b>y = ${fr(r.sommet.y)} m</b>.`;
-  if(etat.fleche)d+=` Flèche : <b>${fr(r.sommet?r.sommet.y:r.p.y0)} m</b> ; portée : <b>${fr(F.x-r.p.x0)} m</b>.`;
+  if(etat.fleche){const fp=flechePortee(r);
+    if(!fp)d+=` Avec <i>α</i> ≤ 0, le projectile ne monte pas au-dessus de son point de lancement : pas de flèche ni de portée.`;
+    else{d+=` Flèche <b>h = ${fr(fp.h)} m</b> (au-dessus du point de lancement).`;
+      d+=fp.atteint?` Portée <b>d = ${fr(fp.d)} m</b> (le projectile repasse à la hauteur de départ en x = ${fr(fp.xD)} m).`:` Le projectile n'est pas repassé à la hauteur de départ : la portée (${fr(fp.d)} m) n'est pas atteinte.`;}}
   if(r.p.obst&&r.p.xo>r.p.x0&&F.x>r.p.xo){const yo=yEnX(r,r.p.xo);if(yo!==null)d+=` Il passe au-dessus de l'obstacle à <b>y = ${fr(yo)} m</b>.`;}
   if(!r.cible)return {txt:"Au sol",court:"x = "+fr(F.x)+" m",ok:null,detail:d};
   const c=r.cible;

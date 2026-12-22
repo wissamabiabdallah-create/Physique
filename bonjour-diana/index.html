@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a3f">
+<title>Bonjour Madame Diana</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{background:radial-gradient(ellipse at 50% 20%,#1d4e6e 0%,#0b2a3f 55%,#061723 100%);
+    font-family:"Snell Roundhand","Segoe Script","Brush Script MT",Georgia,serif;color:#fffdf6;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;
+    padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);box-sizing:border-box;text-align:center}
+  h1{margin:0;font-weight:700;font-size:clamp(40px,11vw,96px);line-height:1.1;
+    color:#ffe082;text-shadow:0 0 18px rgba(255,214,90,.55),0 3px 0 #8d5b00;
+    opacity:0;animation:arrive 1.6s ease-out .3s forwards}
+  @keyframes arrive{from{opacity:0;transform:translateY(-20px) scale(.95)}to{opacity:1;transform:none}}
+  svg.sapin{width:min(72vw,46vh);height:auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45));
+    opacity:0;animation:arrive 1.6s ease-out .9s forwards}
+  .etoile{transform-origin:150px 38px;animation:brille 2.4s ease-in-out infinite}
+  @keyframes brille{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.15) rotate(8deg)}}
+  .boule{animation:clignote 1.8s ease-in-out infinite}
+  .boule:nth-of-type(2n){animation-delay:.6s}.boule:nth-of-type(3n){animation-delay:1.2s}
+  @keyframes clignote{0%,100%{opacity:1}50%{opacity:.45}}
+  .neige{position:fixed;top:-10px;color:#fff;opacity:.85;pointer-events:none;user-select:none;animation:tombe linear infinite}
+  @keyframes tombe{to{transform:translateY(110vh) translateX(var(--d))}}
+  .sol{position:fixed;left:-10%;right:-10%;bottom:-6vh;height:16vh;background:#eef6fb;border-radius:50% 50% 0 0;opacity:.95;z-index:-1}
+</style>
+</head>
+<body>
+<h1>Bonjour<br>Madame Diana</h1>
+<svg class="sapin" viewBox="0 0 300 380" role="img" aria-label="Un sapin décoré">
+  <rect x="132" y="318" width="36" height="46" rx="4" fill="#6d4c41"/>
+  <polygon points="150,60 70,170 110,170 50,250 100,250 30,330 270,330 200,250 250,250 190,170 230,170" fill="#1b7a3e"/>
+  <polygon points="150,60 70,170 110,170 50,250 100,250 30,330 150,330" fill="#239a4f"/>
+  <path d="M95 160 Q150 185 205 160 M78 240 Q150 268 222 240 M58 318 Q150 345 242 318" stroke="#ffd54a" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <g>
+    <circle class="boule" cx="122" cy="140" r="9" fill="#e53935"/>
+    <circle class="boule" cx="178" cy="150" r="9" fill="#42a5f5"/>
+    <circle class="boule" cx="150" cy="200" r="10" fill="#ffd54a"/>
+    <circle class="boule" cx="96" cy="215" r="10" fill="#ab47bc"/>
+    <circle class="boule" cx="205" cy="222" r="10" fill="#e53935"/>
+    <circle class="boule" cx="125" cy="275" r="11" fill="#42a5f5"/>
+    <circle class="boule" cx="182" cy="290" r="11" fill="#ffd54a"/>
+    <circle class="boule" cx="72" cy="300" r="10" fill="#e53935"/>
+    <circle class="boule" cx="232" cy="304" r="10" fill="#ab47bc"/>
+  </g>
+  <polygon class="etoile" points="150,12 158,32 180,33 163,46 169,67 150,55 131,67 137,46 120,33 142,32" fill="#ffd54a" stroke="#fff3c4" stroke-width="2"/>
+  <rect x="62" y="338" width="44" height="32" rx="3" fill="#e53935"/><rect x="80" y="338" width="8" height="32" fill="#ffd54a"/>
+  <rect x="196" y="342" width="40" height="28" rx="3" fill="#42a5f5"/><rect x="212" y="342" width="8" height="28" fill="#fff"/>
+</svg>
+<div class="sol"></div>
+<script>
+  for (let i = 0; i < 45; i++) {
+    const f = document.createElement('div');
+    f.className = 'neige'; f.textContent = '❄';
+    f.style.left = Math.random() * 100 + 'vw';
+    f.style.fontSize = (8 + Math.random() * 16) + 'px';
+    f.style.animationDuration = (6 + Math.random() * 8) + 's';
+    f.style.animationDelay = (-Math.random() * 12) + 's';
+    f.style.setProperty('--d', (Math.random() * 60 - 30) + 'px');
+    document.body.appendChild(f);
+  }
+</script>
+</body>
+</html>
